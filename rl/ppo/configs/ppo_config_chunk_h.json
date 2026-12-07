@@ -1,0 +1,23 @@
+{
+  "_comment": "Template PPO config; chunk_size is overridden by the launcher per ablation variant",
+  "chunk_size": 2,
+  "action_dim": 14,
+  "state_dim": 14,
+  "z_dim": 2048,
+  "image_feat_dim": 384,
+  "hidden_dim": 512,
+  "residual_hidden_dim": 256,
+  "value_hidden_dim": 256,
+  "n_residual_layers": 3,
+  "n_value_layers": 3,
+  "residual_scale": 0.1,
+  "log_std_max": 0.0,
+  "log_std_min": -5.0,
+  "clip_eps": 0.2,
+  "value_clip_eps": 0.2,
+  "use_value_clip": true,
+  "vf_coef": 0.5,
+  "ent_coef": 0.0,
+  "discount": 0.99,
+  "bc_weight_init": 0.5
+}

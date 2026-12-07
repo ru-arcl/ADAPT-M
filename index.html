@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description"
+        content="ADAPT-M: Adaptive Observation-Conditioned Priors for Multi-Task Robotic Manipulation (AAAI 2027).">
+  <meta property="og:title" content="ADAPT-M (AAAI 2027)">
+  <meta property="og:description"
+        content="A CVAE action head with an observation-conditioned prior for single-pass VLA action generation, residual RL refinement, and zero-shot sim-to-real transfer.">
+  <meta property="og:image" content="static/images/pipeline.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>ADAPT-M: Adaptive Observation-Conditioned Priors for Multi-Task Robotic Manipulation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Source+Serif+4:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body class="paper-grid">
+
+  <!-- ===== Top navigation ===== -->
+  <nav class="topnav">
+    <div class="nav-inner">
+      <a class="nav-brand" href="#top">ADAPT-M</a>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle">
+      <label for="nav-toggle" class="nav-burger" aria-label="Menu">&#9776;</label>
+      <ul class="nav-links">
+        <li><a href="#abstract">Abstract</a></li>
+        <li><a href="#method">Method</a></li>
+        <li><a href="#results">Results</a></li>
+        <li><a href="#real-robot">Real Robot</a></li>
+        <li><a href="#bibtex">BibTeX</a></li>
+        <li><a href="https://github.com/ru-arcl/ADAPT-M" class="nav-cta">Code</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- ===== Hero / Title ===== -->
+  <header class="hero" id="top">
+    <div class="container">
+      <p class="venue">AAAI 2027</p>
+      <h1 class="title">ADAPT-M</h1>
+      <h2 class="subtitle">Adaptive Observation-Conditioned Priors<br>for Multi-Task Robotic Manipulation</h2>
+
+      <div class="authors">
+        <span class="author"><a href="https://litaoliu01.github.io/">Litao Liu</a></span>
+        <span class="author">Qi Zhang</span>
+        <span class="author">Sixu Lin</span>
+        <span class="author">Yunpeng Qing</span>
+        <span class="author">Haoran Zhang</span>
+        <span class="author"><a href="https://scholar.google.com/citations?user=J0nXM5UAAAAJ&hl=en&authuser=1">Yifan Han</a></span>
+        <span class="author">Pengfei Yi</span>
+        <span class="author">Shaopeng Zhai</span>
+        <span class="author"><a href="https://arc-l.github.io/">Jingjin Yu</a></span>
+      </div>
+
+      <!-- ===== Paper and project links ===== -->
+      <div class="links">
+        <a class="link-btn disabled" href="#" id="paper-link" aria-disabled="true">
+          <span class="icon">&#128196;</span> Paper (coming soon)
+        </a>
+        <a class="link-btn" href="https://github.com/ru-arcl/ADAPT-M" id="code-link">
+          <span class="icon">&#128187;</span> Code
+        </a>
+        <a class="link-btn" href="#overview" id="video-link">
+          <span class="icon">&#127909;</span> Video
+        </a>
+        <a class="link-btn" href="#real-robot" id="sim2real-link">
+          <span class="icon">&#129302;</span> Sim-to-Real
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== Overview video ===== -->
+  <section class="section teaser" id="overview">
+    <div class="container">
+      <figure>
+        <video class="hero-video" controls playsinline preload="metadata"
+               poster="static/images/overview_poster.jpg">
+          <source src="static/videos/ADAPT-M-overview.mp4" type="video/mp4">
+          Your browser does not support the video tag.
+        </video>
+        <figcaption>
+          <strong>ADAPT-M overview video.</strong>
+          Motivation, the adaptive-prior CVAE action head, chunk-level residual refinement, and
+          rollouts on LIBERO, RoboTwin&nbsp;2.0 and the physical dual-arm platform.
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ===== Abstract ===== -->
+  <section class="section" id="abstract">
+    <div class="container narrow">
+      <h2 class="section-title">Abstract</h2>
+      <p class="abstract">
+        Conditional variational autoencoder (CVAE) action heads enable single-pass continuous action
+        generation, but have largely been replaced in recent vision&ndash;language&ndash;action (VLA)
+        systems by diffusion, flow-matching, or discrete-token heads. We trace this to the fixed
+        observation-independent prior used at deployment, which creates a train&ndash;inference
+        mismatch between the action-conditioned posterior and the inference-time latent. We propose
+        <strong>ADAPT-M</strong>, a CVAE action head whose observation-conditioned prior, which we call
+        the <strong>adaptive prior</strong>, predicts informative latent statistics from deployable
+        observations. For a fixed posterior, the expected posterior&ndash;prior Kullback&ndash;Leibler
+        (KL) divergence splits into an irreducible conditional-information term and a reducible
+        prior-approximation term, and any adaptive prior family containing the fixed prior attains a KL
+        no larger than it. Changing only the prior, ADAPT-M improves average supervised fine-tuning
+        (SFT) success from 94.8% to 97.5% on LIBERO and from 58.3% to 65.8% on RoboTwin2.0. Residual
+        refinement over the frozen policy reaches 98.6% and 79.5% while cutting steps to success by
+        16.2%, and transfers to a physical dual-arm platform without real-robot fine-tuning. Under a
+        matched budget, it also outperforms diffusion, flow-matching, and normalizing-flow heads,
+        positioning adaptive-prior CVAEs as competitive and extensible VLA action heads.
+      </p>
+    </div>
+  </section>
+
+  <!-- ===== Key numbers ===== -->
+  <section class="section alt" id="contributions">
+    <div class="container">
+      <h2 class="section-title">Highlights</h2>
+      <div class="stats">
+        <div class="stat"><span class="num">97.5%</span><span class="lbl">LIBERO SFT average<br>(94.8% with the fixed prior)</span></div>
+        <div class="stat"><span class="num">79.5%</span><span class="lbl">RoboTwin&nbsp;2.0 after residual RFT<br>(65.8% SFT, 58.3% fixed prior)</span></div>
+        <div class="stat"><span class="num">&minus;16.2%</span><span class="lbl">steps to success on LIBERO<br>after residual RFT</span></div>
+        <div class="stat"><span class="num">37/60</span><span class="lbl">real-robot successes, zero-shot<br>from simulation</span></div>
+      </div>
+      <div class="cards" style="margin-top: 28px;">
+        <div class="card">
+          <h3>The fixed prior is the bottleneck</h3>
+          <p>We identify the fixed, observation-independent prior as a bottleneck for CVAE-based
+          multi-task VLA policies: the decoder is trained on posterior latents but deployed on a
+          latent that cannot respond to the observation.</p>
+        </div>
+        <div class="card">
+          <h3>Adaptive-prior CVAE head</h3>
+          <p>ADAPT-M predicts the latent prior from deployable observations and decodes a whole action
+          chunk in a <strong>single pass</strong>. The fixed prior is a restricted special case of
+          this prior family, whose best attainable KL is no larger.</p>
+        </div>
+        <div class="card">
+          <h3>Frozen-base residual RFT</h3>
+          <p>A chunk-level residual actor, trained with off-policy SAC on top of the frozen SFT policy,
+          refines the predicted chunks without modifying the learned prior or decoder.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Method ===== -->
+  <section class="section" id="method">
+    <div class="container">
+      <h2 class="section-title">Why the Prior Matters</h2>
+      <figure class="soft">
+        <img src="static/images/latent_priors.png" alt="Latent posteriors under three CVAE prior choices">
+        <figcaption>
+          Latent posteriors under three CVAE prior choices (t-SNE of validation posterior means, colored
+          by RoboTwin&nbsp;2.0 task). <strong>(a)</strong> The fixed isotropic prior contracts
+          heterogeneous modes toward a common reference. <strong>(b)</strong> A task-indexed prior
+          separates tasks rigidly and cannot vary within a task. <strong>(c)</strong> The
+          observation-conditioned prior of ADAPT-M is organized yet retains overlap.
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section alt">
+    <div class="container">
+      <h2 class="section-title">Pipeline</h2>
+      <figure>
+        <img src="static/images/pipeline.png" alt="ADAPT-M pipeline">
+        <figcaption>
+          The VLM is pretrained on large-scale robot and egocentric data, adapted to the expert
+          demonstrations, and then frozen; the hidden state of its <code>&lt;ACT&gt;</code> token
+          conditions the action head. SFT trains the posterior against the observation-conditioned
+          prior, and the decoder maps one latent to one action chunk, so inference needs only a single
+          prior sample. RFT freezes that policy and learns a bounded residual on the base chunk
+          (offline initialization, then mixed offline&ndash;online replay).
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ===== Results ===== -->
+  <section class="section" id="results">
+    <div class="container">
+      <h2 class="section-title">Results</h2>
+
+      <h3 class="subhead">LIBERO: supervised fine-tuning (success %)</h3>
+      <div class="table-wrap">
+        <table class="results-table">
+          <thead><tr><th>Method</th><th>Spatial</th><th>Object</th><th>Goal</th><th>Long</th><th>Avg.</th></tr></thead>
+          <tbody>
+            <tr><td>OpenVLA-OFT</td><td>97.7</td><td>98.0</td><td>96.1</td><td>95.3</td><td>96.8</td></tr>
+            <tr><td>&pi;<sub>0.5</sub></td><td>98.8</td><td>98.2</td><td>98.0</td><td>92.4</td><td>96.9</td></tr>
+            <tr class="sep"><td>ADAPT-M (fixed prior)</td><td>95.4</td><td>96.2</td><td>95.8</td><td>91.8</td><td>94.8</td></tr>
+            <tr class="ours"><td>ADAPT-M (adaptive prior)</td><td>97.6</td><td>99.8</td><td>98.0</td><td>94.6</td><td>97.5</td></tr>
+            <tr class="delta"><td>&Delta; prior</td><td>+2.2</td><td>+3.6</td><td>+2.2</td><td>+2.8</td><td>+2.7</td></tr>
+          </tbody>
+          <caption>The two ADAPT-M rows are a matched pair, so &Delta; isolates the prior. Published rows
+          keep their own backbones and recipes; the paper reports further baselines.</caption>
+        </table>
+      </div>
+
+      <div class="two-col">
+        <div>
+          <h3 class="subhead">LIBERO: residual RFT (success %)</h3>
+          <div class="table-wrap">
+            <table class="results-table">
+              <thead><tr><th>Method</th><th>Avg.</th></tr></thead>
+              <tbody>
+                <tr><td>OFT + SimpleVLA-RL</td><td>96.9</td></tr>
+                <tr><td>OFT + RIPT-VLA</td><td>97.6</td></tr>
+                <tr><td>OFT + RLinf</td><td>98.0</td></tr>
+                <tr class="ours"><td>ADAPT-M (RFT)</td><td>98.6</td></tr>
+              </tbody>
+              <caption>Per-suite: Spatial 99.2, Object 99.9, Goal 98.8, Long 96.4.</caption>
+            </table>
+          </div>
+        </div>
+        <figure>
+          <img src="static/images/rft_efficiency.png" alt="Execution efficiency before and after RFT">
+          <figcaption>Mean steps to first success before and after RFT. All forty LIBERO tasks get
+          shorter: 16.2% pooled, from 9.1% (Object) to 19.6% (Goal).</figcaption>
+        </figure>
+      </div>
+
+      <h3 class="subhead">RoboTwin&nbsp;2.0: bimanual, contact-rich tasks (success %, 100 seeds per task)</h3>
+      <div class="table-wrap">
+        <table class="results-table">
+          <thead><tr><th>Method</th><th>BBH</th><th>HMic</th><th>STB</th><th>PEC</th><th>PPS</th><th>MCP</th><th>Avg.</th></tr></thead>
+          <tbody>
+            <tr><td>&pi;<sub>0</sub></td><td>59</td><td>96</td><td>53</td><td>60</td><td>22</td><td>41</td><td>55.2</td></tr>
+            <tr><td>RDT</td><td>22</td><td>95</td><td>42</td><td>42</td><td>18</td><td>33</td><td>42.0</td></tr>
+            <tr><td>OpenVLA-OFT (SFT)</td><td>28</td><td>45</td><td>41</td><td>77</td><td>17</td><td>28</td><td>39.3</td></tr>
+            <tr><td>OpenVLA-OFT (RFT)</td><td>72</td><td>89</td><td>76</td><td>94</td><td>40</td><td>61</td><td>72.0</td></tr>
+            <tr class="sep"><td>ADAPT-M (fixed prior)</td><td>54</td><td>94</td><td>76</td><td>42</td><td>40</td><td>44</td><td>58.3</td></tr>
+            <tr><td>ADAPT-M (SFT)</td><td>59</td><td>98</td><td>84</td><td>54</td><td>44</td><td>56</td><td>65.8</td></tr>
+            <tr class="ours"><td>ADAPT-M (RFT)</td><td>75</td><td>99</td><td>93</td><td>77</td><td>63</td><td>70</td><td>79.5</td></tr>
+          </tbody>
+          <caption>BBH: Beat Block Hammer, HMic: Handover Mic, STB: Stack Two Bowls, PEC: Place Empty Cup,
+          PPS: Place Phone Stand, MCP: Move Can Pot.</caption>
+        </table>
+      </div>
+
+      <h3 class="subhead">Action-head ablation on LIBERO-Spatial (frozen Qwen3-VL-2B, shared 40k-step budget)</h3>
+      <div class="table-wrap">
+        <table class="results-table">
+          <thead><tr><th>Action head</th><th>Val. L1 &darr;</th><th>SR (%) &uarr;</th></tr></thead>
+          <tbody>
+            <tr><td>Diffusion</td><td>0.530</td><td>47.0</td></tr>
+            <tr><td>Flow matching</td><td>0.481</td><td>54.0</td></tr>
+            <tr><td>Normalizing flow</td><td>0.524</td><td>49.4</td></tr>
+            <tr class="sep"><td>CVAE, per-task prior</td><td>0.150</td><td>78.6</td></tr>
+            <tr><td>CVAE, fixed prior</td><td>0.126</td><td>82.4</td></tr>
+            <tr class="ours"><td>CVAE, observation-conditioned prior (ADAPT-M)</td><td>0.118</td><td>86.8</td></tr>
+          </tbody>
+          <caption>All heads read the same frozen representation with the same trunk width, depth and
+          chunk horizon. This is the experiment the released code reproduces.</caption>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Real robot ===== -->
+  <section class="section alt" id="real-robot">
+    <div class="container">
+      <h2 class="section-title">Zero-Shot Sim-to-Real Transfer</h2>
+      <p class="center-note">Policies trained in RoboTwin&nbsp;2.0 run on a physical platform with two
+      AgileX PiPER arms and three RealSense D435 cameras, without real-robot fine-tuning.</p>
+      <figure>
+        <video class="hero-video" controls autoplay muted loop playsinline preload="metadata"
+               poster="static/images/sim2real_poster.jpg">
+          <source src="static/videos/ADAPT-M-sim2real.mp4" type="video/mp4">
+        </video>
+        <figcaption>
+          <strong>Simulation (top) and real robot (bottom) for the six transferred tasks.</strong>
+          Top row: each task in RoboTwin&nbsp;2.0 with domain randomization, replayed from the official
+          expert data for reference. Bottom row: real-robot rollouts of the transferred policy. The sim
+          clips are retimed to line up with the real ones; Place Phone Stand plays at 2&times;.
+        </figcaption>
+      </figure>
+
+      <figure style="margin-top: 32px;">
+        <img src="static/images/real_robot.png" alt="Real-robot platform and rollout snapshots">
+        <figcaption>(a) The dual-arm platform. (b) Rollout snapshots for the six transferred tasks.</figcaption>
+      </figure>
+
+      <div class="table-wrap" style="margin-top: 24px;">
+        <table class="results-table">
+          <thead><tr><th>Method</th><th>BBH</th><th>HMic</th><th>STB</th><th>PEC</th><th>PPS</th><th>MCP</th><th>Avg. (%)</th></tr></thead>
+          <tbody>
+            <tr><td>OpenVLA-OFT (SFT)</td><td>2/10</td><td>4/10</td><td>4/10</td><td>6/10</td><td>0/10</td><td>2/10</td><td>30.0</td></tr>
+            <tr><td>OpenVLA-OFT (RFT)</td><td>5/10</td><td>7/10</td><td>6/10</td><td>7/10</td><td>2/10</td><td>5/10</td><td>53.3</td></tr>
+            <tr class="sep"><td>ADAPT-M (fixed prior)</td><td>3/10</td><td>5/10</td><td>5/10</td><td>3/10</td><td>2/10</td><td>3/10</td><td>35.0</td></tr>
+            <tr><td>ADAPT-M (SFT)</td><td>3/10</td><td>7/10</td><td>6/10</td><td>4/10</td><td>2/10</td><td>4/10</td><td>43.3</td></tr>
+            <tr class="ours"><td>ADAPT-M (RFT)</td><td>5/10</td><td>9/10</td><td>8/10</td><td>6/10</td><td>3/10</td><td>6/10</td><td>61.7</td></tr>
+          </tbody>
+          <caption>Real-robot success over 10 trials per task, with randomized camera heights and object
+          placements. The residual actor never sees the physical robot.</caption>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Code ===== -->
+  <section class="section" id="code">
+    <div class="container narrow">
+      <h2 class="section-title">Code</h2>
+      <p class="abstract">
+        The <a href="https://github.com/ru-arcl/ADAPT-M">GitHub repository</a> contains the frozen-VLM
+        backbones (Qwen3-VL-2B and InternVL-8B interfaces), the CVAE / diffusion / flow-matching /
+        normalizing-flow action heads, supervised training and LIBERO evaluation, the residual SAC and
+        PPO refinement loops, the LIBERO and RoboTwin data-processing pipelines, and the
+        <code>sim2real/</code> action server and client for the AgileX PiPER. The
+        <code>release/adaptm_libero_repro/</code> launchers reproduce the LIBERO-Spatial action-head
+        ablation; see the README for the environment recipe and current status of each component.
+      </p>
+    </div>
+  </section>
+
+  <!-- ===== BibTeX ===== -->
+  <section class="section alt" id="bibtex">
+    <div class="container narrow">
+      <h2 class="section-title">BibTeX</h2>
+      <pre class="bibtex"><code>@inproceedings{liu2027adaptm,
+  title     = {{ADAPT-M}: Adaptive Observation-Conditioned Priors for
+               Multi-Task Robotic Manipulation},
+  author    = {Liu, Litao and Zhang, Qi and Lin, Sixu and Qing, Yunpeng and
+               Zhang, Haoran and Han, Yifan and Yi, Pengfei and Zhai, Shaopeng and
+               Yu, Jingjin},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
+  year      = {2027}
+}</code></pre>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="container">
+      <p>
+        Page template adapted from the
+        <a href="https://github.com/nerfies/nerfies.github.io">Nerfies</a> academic project page.
+        Source available under
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+      </p>
+    </div>
+  </footer>
+
+</body>
+</html>

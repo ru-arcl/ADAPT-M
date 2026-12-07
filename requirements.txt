@@ -1,0 +1,35 @@
+# ADAPT-M supplementary — LIBERO-Spatial reproduction (Qwen3-VL-2B backbone)
+# Install torch matching your CUDA first, e.g.:
+#   pip install torch==2.4.0 torchvision --index-url https://download.pytorch.org/whl/cu121
+torch>=2.1
+torchvision
+transformers==4.57.6        # required for Qwen3-VL; InternVL-8B instead needs 4.44 (see BACKBONES.md)
+accelerate
+safetensors
+h5py                        # LIBERO demos are HDF5
+numpy
+pillow
+scikit-learn                # t-SNE latent analysis
+matplotlib
+tqdm
+wandb                       # used in offline mode by the RFT learner
+einops                      # models/detr/modeling_action_head.py (module-scope import)
+ipython                     # models/detr/{modeling_action_head,backbone,transformer,
+                            #   position_encoding}.py do `import IPython` at module scope
+# flash-attn is OPTIONAL: without it pass --attn_implementation sdpa (ATTN_IMPL=sdpa)
+#
+# LIBERO benchmark (simulator + assets) is NOT installable with `pip install -e .` alone:
+# its setup.py declares install_requires=[] and libero/ has no __init__.py, so the editable
+# install is a no-op. See README_FIRST.md section 2 for the recipe that works; in short:
+#   pip install "robosuite==1.4.0" "mujoco==3.8.1" "bddl==1.0.1" "gym==0.25.2" \
+#               "hydra-core==1.2.0" easydict termcolor future cloudpickle \
+#               opencv-python-headless imageio
+#   pip install -e /path/to/LIBERO && export PYTHONPATH=/path/to/LIBERO:$PYTHONPATH
+# Do NOT install LIBERO's own requirements.txt (it pins transformers==4.21.1).
+#   https://github.com/Lifelong-Robot-Learning/LIBERO
+#
+# Real-robot deployment (sim2real/) — NOT needed for the LIBERO reproduction.
+#   GPU host (action server):  pip install pyzmq msgpack
+#   robot host (client):       pip install pyzmq msgpack numpy opencv-python pyrealsense2 piper_sdk
+#                              (the robot host needs no torch, no transformers, no checkpoint)
+# See sim2real/README.md section 3.
