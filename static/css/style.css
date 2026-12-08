@@ -126,6 +126,16 @@ a:hover { text-decoration: underline; }
   color: var(--warm);
   margin: 0 0 14px;
 }
+.news {
+  color: #c8102e;
+  font-size: 1.6rem;
+  line-height: 1.45;
+  font-weight: 600;
+  text-align: center;
+  margin: -10px 0 26px;
+}
+.news strong { color: #c8102e; font-weight: 700; }
+@media (max-width: 640px) { .news { font-size: 1.2rem; } }
 .title {
   font-family: "Cormorant Garamond", "Times New Roman", Times, serif;
   font-weight: 700;
