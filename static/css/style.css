@@ -443,3 +443,33 @@ figcaption {
   .stats { grid-template-columns: repeat(2, 1fr); }
   .two-col { grid-template-columns: 1fr; }
 }
+
+/* ===== Technical appendix page (appendix.html) ===== */
+.toc {
+  max-width: 560px;
+  margin: 24px auto 0;
+  text-align: left;
+  font-size: 1.05rem;
+  list-style: none;
+  padding: 0;
+}
+.toc li { margin: 6px 0; }
+.appendix p { line-height: 1.65; text-align: justify; }
+.appendix .narrow-text { max-width: 800px; margin: 0 auto; }
+.appendix figure { margin: 8px 0 20px; }
+.appendix figure img { width: 100%; height: auto; }
+.theorem {
+  background: var(--card);
+  border-left: 4px solid var(--accent);
+  border-radius: 6px;
+  padding: 4px 18px;
+  margin: 16px 0;
+}
+.proof {
+  border-left: 2px solid var(--border);
+  padding: 0 18px;
+  margin: 0 0 18px;
+}
+.results-table.compact { width: auto; min-width: 60%; margin: 0 auto; }
+.results-table tr.group td { text-align: left; color: var(--muted); background: rgba(30, 58, 138, 0.03); }
+mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; }

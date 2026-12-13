@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description"
+        content="Technical appendix of ADAPT-M: Adaptive Observation-Conditioned Priors for Multi-Task Robotic Manipulation (AAAI 2027).">
+  <title>ADAPT-M: Technical Appendix</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Source+Serif+4:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="static/css/style.css">
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']],
+        tags: 'none',
+        macros: {
+          pdata: 'p_{\\mathrm{data}}',
+          bm: ['\\boldsymbol{#1}', 1],
+          Norm: ['\\mathcal{N}\\!\\left(#1,\\,#2\\right)', 2],
+          KL: ['D_{\\mathrm{KL}}\\!\\left(#1\\,\\|\\,#2\\right)', 2],
+          Edist: ['\\mathbb{E}_{#1}\\!\\left[#2\\right]', 2]
+        }
+      },
+      options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</head>
+<body class="paper-grid">
+
+  <!-- ===== Top navigation ===== -->
+  <nav class="topnav">
+    <div class="nav-inner">
+      <a class="nav-brand" href="index.html">ADAPT-M</a>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle">
+      <label for="nav-toggle" class="nav-burger" aria-label="Menu">&#9776;</label>
+      <ul class="nav-links">
+        <li><a href="#app-theory">A. Theory</a></li>
+        <li><a href="#app-heads">B. Action Heads</a></li>
+        <li><a href="#app-hparams">C. Hyperparameters</a></li>
+        <li><a href="#app-efficiency">D. Efficiency</a></li>
+        <li><a href="#app-real">E. Real Robot</a></li>
+        <li><a href="index.html" class="nav-cta">Project page</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <header class="hero" id="top">
+    <div class="container">
+      <h1 class="title">ADAPT-M</h1>
+      <h2 class="subtitle">Technical Appendix</h2>
+      <p class="center-note">Supplementary material for <em>ADAPT-M: Adaptive Observation-Conditioned
+      Priors for Multi-Task Robotic Manipulation</em> (AAAI 2027). Equation, table, and figure numbers
+      without the prefix &ldquo;A&rdquo; refer to the paper.</p>
+      <ol class="toc">
+        <li><a href="#app-theory">A. Theory for the Observation-Conditioned Prior</a></li>
+        <li><a href="#app-heads">B. Action-Head Study and Latent Diagnostics</a></li>
+        <li><a href="#app-hparams">C. Hyperparameters and Refinement Details</a></li>
+        <li><a href="#app-efficiency">D. Execution-Efficiency Diagnostic</a></li>
+        <li><a href="#app-real">E. Real-Robot Deployment</a></li>
+      </ol>
+    </div>
+  </header>
+
+  <!-- =================================================================== -->
+  <!-- A. Theory                                                           -->
+  <!-- =================================================================== -->
+  <section class="section appendix" id="app-theory">
+    <div class="container narrow">
+      <h2 class="section-title">A. Theory for the Observation-Conditioned Prior</h2>
+
+      <h3 class="subhead" id="app-a1">A.1 Setup</h3>
+      <p>This section is self-contained. It restates the objects it uses, states every result, and
+      proves each one. Proposition&nbsp;A1 and Proposition&nbsp;A2 together are Proposition&nbsp;1 of
+      the paper.</p>
+      <p>Let $A=(a_t,\ldots,a_{t+H-1})$ be a demonstrated action chunk and let $o$ be the information
+      available to the action head. The model consists of a posterior $q_\phi(z\mid o,A)$, an adaptive
+      prior $p_\eta(z\mid o)$, and a decoder $p_\theta(A\mid o,z)$, trained on the objective
+      $$
+      \mathcal{L}_{\mathrm{CVAE}}(o,A)
+      =\Edist{q_\phi(z\mid o,A)}{-\log p_\theta(A\mid o,z)}
+      +\beta\,\KL{q_\phi(z\mid o,A)}{p_\eta(z\mid o)} ,
+      $$
+      which is Eq.&nbsp;(6) of the paper. The fixed-prior baseline of Eq.&nbsp;(9) of the paper
+      replaces $p_\eta(z\mid o)$ by the constant $p_0(z)=\Norm{\bm 0}{I}$ and leaves everything else
+      unchanged.</p>
+      <p>The whole analysis concerns the second term. Holding the posterior and the decoder fixed, the
+      expected regularizer attained by a candidate prior $\pi$ is
+      $$ R(\pi)=\Edist{\pdata(o,A)}{\KL{q_\phi(z\mid o,A)}{\pi(z\mid o)}} , $$
+      which is Eq.&nbsp;(11) of the paper. Write
+      $$ r(o,A,z)=\pdata(o,A)\,q_\phi(z\mid o,A) $$
+      for the joint distribution induced by the data and the posterior, and define the aggregated
+      posterior
+      $$
+      \bar q_\phi(z\mid o)=\Edist{\pdata(A\mid o)}{q_\phi(z\mid o,A)} , \tag{A1}
+      $$
+      abbreviated $\bar q_o=\bar q_\phi(\cdot\mid o)$, with $\pi_o=\pi(\cdot\mid o)$. Three families of
+      priors appear below. $\mathcal G$ is all observation-measurable Gaussian conditionals,
+      $\mathcal P_\Theta\subseteq\mathcal G$ is the subset a finite shared prior network can realize,
+      and $\{p_0\}$ is the single fixed prior. Their best attainable regularizers are
+      $R_{\mathcal G}=\min_{\pi\in\mathcal G}R(\pi)$,
+      $R_{\mathcal P_\Theta}=\min_{\pi\in\mathcal P_\Theta}R(\pi)$ and
+      $R_{\mathrm{fix}}=R(p_0)$.</p>
+      <p>Fixing the posterior and the decoder is what makes these comparisons well posed. It also
+      limits them, since they characterize the KL term rather than the non-convex outcome obtained
+      after all networks are retrained.</p>
+
+      <h3 class="subhead" id="app-a2">A.2 Aggregation Decomposition</h3>
+      <div class="theorem">
+        <p><strong>Proposition A1 (Aggregation decomposition).</strong> For any observation-conditioned
+        prior $\pi(z\mid o)$,
+        $$ R(\pi)=I_r(A;Z\mid O)+\Edist{\pdata(o)}{\KL{\bar q_o}{\pi_o}} . $$
+        Hence the optimum over all measurable conditional distributions is
+        $\pi^\star(z\mid o)=\bar q_\phi(z\mid o)$, with
+        $$ R(\pi^\star)=I_r(A;Z\mid O). \tag{A2} $$</p>
+      </div>
+      <div class="proof">
+        <p><em>Proof.</em> Insert $\bar q_\phi(z\mid o)$ inside the logarithm:
+        $$
+        \begin{aligned}
+        R(\pi)
+        &=\Edist{r(o,A,z)}{\log\frac{q_\phi(z\mid o,A)}{\bar q_\phi(z\mid o)}
+        +\log\frac{\bar q_\phi(z\mid o)}{\pi(z\mid o)}}\\
+        &=I_r(A;Z\mid O)+\Edist{\pdata(o)}{\KL{\bar q_o}{\pi_o}} .
+        \end{aligned}
+        $$
+        The second term is nonnegative and is zero exactly when
+        $\pi(\cdot\mid o)=\bar q_\phi(\cdot\mid o)$ almost everywhere. The first term remains positive
+        whenever the posterior contains action-specific information after conditioning on $o$.
+        &#8718;</p>
+      </div>
+      <p>The identity is Eq.&nbsp;(13) of the paper. It corrects a tempting but invalid conclusion,
+      because matching the prior to the aggregated posterior does not generally make
+      $\KL{q_\phi(z\mid o,A)}{p_\eta(z\mid o)}$ vanish for each demonstrated action. Its minimum
+      expected value is the conditional mutual information in Eq.&nbsp;(A2).</p>
+
+      <h3 class="subhead" id="app-a3">A.3 Gaussian Projection and Network Capacity</h3>
+      <p>Let $\mathcal G$ denote all observation-measurable Gaussian conditionals. For Gaussian
+      posteriors, define
+      $$
+      \begin{aligned}
+      \bar\mu(o)&=\Edist{\pdata(A\mid o)}{\mu_q(o,A)},\\
+      \bar\Sigma(o)&=\Edist{\pdata(A\mid o)}{\Sigma_q(o,A)}
+      +\operatorname{Cov}_{\pdata(A\mid o)}\!\left[\mu_q(o,A)\right],
+      \end{aligned}
+      $$
+      and $\hat\pi(z\mid o)=\Norm{\bar\mu(o)}{\bar\Sigma(o)}$.</p>
+      <div class="theorem">
+        <p><strong>Corollary A1 (Gaussian projection).</strong> The minimizer of $R(\pi)$ over
+        $\mathcal G$ is $\hat\pi$. For $p_0(z)=\Norm{\bm 0}{I}$,
+        $$ R(p_0)-R(\hat\pi)=\Edist{\pdata(o)}{\KL{\hat\pi(z\mid o)}{p_0(z)}} . \tag{A3} $$</p>
+      </div>
+      <div class="proof">
+        <p><em>Proof.</em> Forward-KL projection onto a Gaussian matches the first two moments. The
+        stated covariance is the law of total covariance for the mixture in Eq.&nbsp;(A1). For fixed
+        $o$, abbreviate $q_A=q_\phi(\cdot\mid o,A)$ and $\hat\pi_o=\hat\pi(\cdot\mid o)$. The Gaussian
+        Pythagorean identity gives
+        $$
+        \Edist{\pdata(A\mid o)}{\KL{q_A}{p_0}}
+        =\Edist{\pdata(A\mid o)}{\KL{q_A}{\hat\pi_o}}+\KL{\hat\pi_o}{p_0}.
+        $$
+        Taking the expectation over $o$ proves Eq.&nbsp;(A3). &#8718;</p>
+      </div>
+      <div class="theorem">
+        <p><strong>Proposition A2 (Prior-family containment and the network-capacity
+        correction).</strong> Suppose $\mathcal P_\Theta$ contains the constant map
+        $o\mapsto\Norm{\bm 0}{I}$. Then
+        $$ R_{\mathcal G}\le R_{\mathcal P_\Theta}\le R_{\mathrm{fix}} , $$
+        which is Eq.&nbsp;(14) of the paper. Writing
+        $\epsilon_{\mathrm{approx}}=R_{\mathcal P_\Theta}-R_{\mathcal G}\ge0$ for the approximation
+        error of the network family,
+        $$
+        R_{\mathrm{fix}}-R_{\mathcal P_\Theta}
+        =\Edist{\pdata(o)}{\KL{\hat\pi(z\mid o)}{p_0(z)}}-\epsilon_{\mathrm{approx}} . \tag{A4}
+        $$</p>
+      </div>
+      <div class="proof">
+        <p><em>Proof.</em> Both inequalities compare minima over nested sets. Since
+        $\mathcal P_\Theta\subseteq\mathcal G$, minimizing $R$ over the larger set cannot give a larger
+        value, so $R_{\mathcal G}\le R_{\mathcal P_\Theta}$. Since $p_0\in\mathcal P_\Theta$ by
+        assumption, $R_{\mathcal P_\Theta}\le R(p_0)=R_{\mathrm{fix}}$. For Eq.&nbsp;(A4),
+        Corollary&nbsp;A1 gives $R_{\mathcal G}=R(\hat\pi)$ and
+        $R_{\mathrm{fix}}-R_{\mathcal G}=\Edist{\pdata(o)}{\KL{\hat\pi(z\mid o)}{p_0(z)}}$.
+        Substituting $R_{\mathcal P_\Theta}=R_{\mathcal G}+\epsilon_{\mathrm{approx}}$ into
+        $R_{\mathrm{fix}}-R_{\mathcal P_\Theta}$ gives the claim. &#8718;</p>
+      </div>
+      <p>Containment therefore guarantees a no-larger best attainable regularizer, whereas a strict
+      gain additionally requires enough network capacity that $\epsilon_{\mathrm{approx}}$ stays below
+      the projection term. Neither statement guarantees a training or closed-loop gain after the
+      posterior and the decoder are also retrained.</p>
+
+      <h3 class="subhead" id="app-a4">A.4 Decoder Risk Under Stochastic Prior Inference</h3>
+      <p>Let $\ell(A,o,z)$ be the reconstruction loss and define the joint risks
+      $$
+      \begin{aligned}
+      L_q&=\Edist{\pdata(o,A)}{\Edist{q_\phi(z\mid o,A)}{\ell(A,o,z)}},\\
+      L_\pi&=\Edist{\pdata(o,A)}{\Edist{\pi(z\mid o)}{\ell(A,o,z)}}.
+      \end{aligned}
+      $$
+      For compactness, write $D_\pi(o,A)=\KL{q_\phi(z\mid o,A)}{\pi(z\mid o)}$.</p>
+      <div class="theorem">
+        <p><strong>Proposition A3 (Expected decoder-risk bound).</strong> Assume
+        $|\ell(A,o,z)|\le M(o,A)$ for all $z$. For stochastic inference from $\pi(z\mid o)$,
+        $$ |L_\pi-L_q|\le\Edist{\pdata(o,A)}{M(o,A)\sqrt{2D_\pi(o,A)}}. \tag{A5} $$
+        If $M(o,A)\le M$, then
+        $$ |L_\pi-L_q|\le M\sqrt{2R(\pi)}. \tag{A6} $$</p>
+      </div>
+      <div class="proof">
+        <p><em>Proof.</em> For each $(o,A)$, the loss has range at most $2M(o,A)$, so its expectation
+        under two latent distributions differs by at most $2M(o,A)$ times their total-variation
+        distance. Pinsker's inequality bounds total variation by $\sqrt{\KL{q_\phi}{\pi}/2}$, yielding
+        Eq.&nbsp;(A5). Under a uniform bound, Jensen's inequality and the definition of $R(\pi)$ give
+        Eq.&nbsp;(A6). &#8718;</p>
+      </div>
+      <p>The bounded-loss condition is an explicit auxiliary assumption, not a property guaranteed by
+      an unconstrained Gaussian or Laplace likelihood on an unbounded output domain. The proposition
+      applies directly when normalized actions and decoder outputs are restricted to a compact range.
+      More importantly, even the unrestricted optimum $\pi=\bar q_\phi$ gives
+      $R(\pi)=I_r(A;Z\mid O)$, which is generally positive. The adaptive prior can reduce the
+      prior-approximation component of this upper bound; it cannot eliminate the action-specific
+      component without posterior contraction.</p>
+      <p>Define $V_\pi(o)=\Edist{z\sim\pi(z\mid o)}{\lVert z-\mu_\pi(o)\rVert_2}$.</p>
+      <div class="theorem">
+        <p><strong>Corollary A2 (Prior-mean decoding).</strong> Let $\mu_\pi(o)$ be the mean of
+        $\pi(z\mid o)$ and suppose $\ell(A,o,z)$ is uniformly $L$-Lipschitz in $z$. Under the uniform
+        bound of Proposition&nbsp;A3,
+        $$ |L_\mu-L_q|\le M\sqrt{2R(\pi)}+L\,\Edist{\pdata(o)}{V_\pi(o)} . \tag{A7} $$
+        For a Gaussian prior, the second term is at most
+        $L\,\Edist{\pdata(o)}{\sqrt{\operatorname{tr}\Sigma_\pi(o)}}$.</p>
+      </div>
+      <div class="proof">
+        <p><em>Proof.</em> Insert the stochastic-prior risk $L_\pi$, use Proposition&nbsp;A3 for
+        $|L_\pi-L_q|$, and use Lipschitz continuity for $|L_\mu-L_\pi|$. Jensen's inequality gives the
+        Gaussian second-moment bound. &#8718;</p>
+      </div>
+      <p>The controlled stochastic-prior comparisons use prior sampling, so Proposition&nbsp;A3 is the
+      relevant auxiliary result there. Corollary&nbsp;A2 shows why a deterministic-mean deployment
+      requires an additional variance-dependent term and cannot be represented by replacing the
+      inference distribution with a point mass inside the same KL bound.</p>
+
+      <h3 class="subhead" id="app-a5">A.5 Reparameterization and Expressivity</h3>
+      <p>For a Gaussian prior $p_\eta(z\mid o)=\Norm{\mu_p(o)}{\operatorname{diag}\sigma_p^2(o)}$ one
+      can write $z=\mu_p(o)+\sigma_p(o)\odot\epsilon$ with $\epsilon\sim\Norm{\bm 0}{I}$ and define
+      $\widetilde{\mathrm{dec}}(o,\epsilon)=\mathrm{dec}_\theta(o,\mu_p(o)+\sigma_p(o)\odot\epsilon)$.
+      Because the decoder already receives $o$, the fixed-prior model with decoder
+      $\widetilde{\mathrm{dec}}$ represents exactly the action distribution of the adaptive-prior
+      model. A fixed prior therefore imposes no limit on the representable conditional action
+      distribution when the decoder family is closed under this transformation. The two models differ
+      in parameterization: the adaptive prior makes the observation-dependent shift and scale an
+      explicit network output that is regularized by the KL term, which can change optimization and
+      the learned latent organization under a finite architecture and budget. Proposition&nbsp;1 of
+      the paper concerns the KL term with the posterior and decoder fixed and does not distinguish
+      these effects; the matched experiments measure their net result.</p>
+
+      <h3 class="subhead" id="app-a6">A.6 What the Latent Visualization Does and Does Not Show</h3>
+      <p>The &beta;-CVAE objective admits both informative and collapsed solutions. It does not force
+      task separation, cross-task overlap, or reuse of shared primitives. Conditioning the prior on
+      $o$ only makes observation-dependent Gaussian parameters available to the optimizer.
+      Accordingly, Fig.&nbsp;A1 (<a href="#app-b4">Sec.&nbsp;B.4</a>) is a qualitative diagnostic of
+      the learned posterior means, not a consequence guaranteed by Proposition&nbsp;1 of the paper.
+      The panels of Fig.&nbsp;1 of the paper are embedded separately, so the apparent compactness of
+      one panel cannot be compared quantitatively with another, and overlap between task colors does
+      not imply action-mode collapse when the decoder also receives task-relevant observations.</p>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- B. Action heads and latent diagnostics                              -->
+  <!-- =================================================================== -->
+  <section class="section alt appendix" id="app-heads">
+    <div class="container">
+      <h2 class="section-title">B. Action-Head Study and Latent Diagnostics</h2>
+
+      <h3 class="subhead" id="app-b1">B.1 Per-Task LIBERO-Spatial Results</h3>
+      <div class="table-wrap">
+        <table class="results-table">
+          <thead>
+            <tr><th>Action head</th><th>Val. L1 &darr;</th>
+                <th>T0</th><th>T1</th><th>T2</th><th>T3</th><th>T4</th>
+                <th>T5</th><th>T6</th><th>T7</th><th>T8</th><th>T9</th><th>Overall SR (%)</th></tr>
+          </thead>
+          <tbody>
+            <tr class="group"><td colspan="13"><em>CVAE prior variants</em></td></tr>
+            <tr><td>CVAE (per-task prior)</td><td>0.1496</td><td>84</td><td>88</td><td>90</td><td>86</td><td>88</td><td>84</td><td>90</td><td><strong>46</strong></td><td>82</td><td>48</td><td>78.6</td></tr>
+            <tr><td>ADAPT-M (fixed prior)</td><td>0.1262</td><td>94</td><td>94</td><td>92</td><td>90</td><td>94</td><td>90</td><td>92</td><td>42</td><td>84</td><td><strong>52</strong></td><td>82.4</td></tr>
+            <tr class="ours"><td>ADAPT-M (adaptive prior)</td><td>0.1184</td><td>100</td><td>96</td><td>96</td><td>98</td><td>98</td><td>92</td><td>98</td><td>42</td><td>96</td><td>52</td><td>86.8</td></tr>
+            <tr class="group sep"><td colspan="13"><em>Alternative continuous action heads</em></td></tr>
+            <tr><td>Diffusion</td><td>0.5301</td><td>62</td><td>44</td><td>62</td><td>64</td><td>34</td><td>26</td><td>48</td><td>44</td><td>54</td><td>32</td><td>47.0</td></tr>
+            <tr><td>Flow matching</td><td><strong>0.4808</strong></td><td>48</td><td>58</td><td>54</td><td>72</td><td>50</td><td>38</td><td>72</td><td><strong>54</strong></td><td>56</td><td>38</td><td><strong>54.0</strong></td></tr>
+            <tr><td>Normalizing flow</td><td>0.5243</td><td>52</td><td>46</td><td>72</td><td>76</td><td>30</td><td>44</td><td>60</td><td>50</td><td>42</td><td>22</td><td>49.4</td></tr>
+          </tbody>
+          <caption><strong>Table A1: Controlled LIBERO-Spatial action-head comparison (per-task success,
+          %).</strong> All six heads share the frozen Qwen3-VL-2B backbone, data split, optimizer,
+          schedule, and 40k-step budget. Overall SR aggregates 500 rollouts. Validation L1 is
+          comparable within a block only, so the bold alternative-head value is the lowest within its
+          own block.</caption>
+        </table>
+      </div>
+      <div class="narrow-text">
+        <p>This table expands Tab.&nbsp;3 of the paper. Tasks T0&ndash;T9 follow the canonical
+        LIBERO-Spatial task order used by the benchmark. Diffusion and flow matching use 20 and 10
+        generation steps, respectively; normalizing flow and all CVAE variants use single-pass
+        generation. Under the fixed 40k-step budget, ADAPT-M attains the highest overall success in
+        Table&nbsp;A1. This comparison supports higher success at the evaluated budget; without
+        multi-seed success-versus-step curves, it does not establish a general convergence-rate
+        ordering.</p>
+      </div>
+
+      <h3 class="subhead" id="app-b2">B.2 Action-Head Architectures</h3>
+      <div class="narrow-text">
+        <p>All six heads of Tab.&nbsp;3 of the paper read the same frozen Qwen3-VL-2B representation
+        and DINOv2-S visual features, keep a trunk of hidden width 512, and predict a chunk of $H=8$
+        actions in $\mathbb R^{7}$ under the identical 40k-update schedule of Table&nbsp;A5. They
+        differ only in how that chunk is produced from the trunk.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="results-table compact">
+          <thead><tr><th>Action head</th><th>Latent / noise sampled from</th></tr></thead>
+          <tbody>
+            <tr class="group"><td colspan="2"><em>CVAE variants: one decoder pass, latent $z\in\mathbb R^{32}$</em></td></tr>
+            <tr><td>Per-task prior</td><td>$\Norm{\mu_c}{\sigma_c^2}$</td></tr>
+            <tr><td>Fixed prior $p_0$</td><td>$\Norm{\bm 0}{I}$</td></tr>
+            <tr><td>Observation-conditioned prior</td><td>$\Norm{\mu_p(o)}{\Sigma_p(o)}$</td></tr>
+            <tr class="group sep"><td colspan="2"><em>Alternatives: no latent bottleneck, directly in $\mathbb R^{H d_a}$</em></td></tr>
+            <tr><td>Diffusion</td><td>$\Norm{\bm 0}{I}$</td></tr>
+            <tr><td>Flow matching</td><td>$\Norm{\bm 0}{I}$</td></tr>
+            <tr><td>Normalizing flow</td><td>$\Norm{\bm 0}{I}$</td></tr>
+          </tbody>
+          <caption><strong>Table A2: What differs between the six action heads.</strong> Everything not
+          listed is shared.</caption>
+        </table>
+      </div>
+      <div class="narrow-text">
+        <p>The three CVAE rows share the posterior, decoder and latent dimension of Sec.&nbsp;3.2 of
+        the paper and differ only in the distribution the latent is drawn from at deployment, so a
+        single decoder pass produces the whole chunk. The three alternative heads carry no latent
+        bottleneck and generate the $H d_a=56$ action dimensions directly from Gaussian noise.</p>
+      </div>
+
+      <h3 class="subhead" id="app-b3">B.3 Inference Latency</h3>
+      <div class="table-wrap">
+        <table class="results-table compact">
+          <thead><tr><th>Action head</th><th>Head</th><th>+ DINOv2</th><th>Full policy</th></tr></thead>
+          <tbody>
+            <tr><td>Diffusion (20 steps)</td><td>31.17 / 31.69</td><td>40.94 / 42.20</td><td>78.85 / 80.09</td></tr>
+            <tr><td>Flow matching (10 steps)</td><td>10.21 / 10.42</td><td>19.49 / 23.22</td><td>57.89 / 58.39</td></tr>
+            <tr><td>Normalizing flow</td><td>3.40 / 3.48</td><td>12.36 / 12.57</td><td>51.60 / 52.36</td></tr>
+            <tr class="sep"><td>CVAE, per-task prior</td><td>7.95 / 8.08</td><td>17.12 / 17.29</td><td>55.92 / 58.04</td></tr>
+            <tr><td>CVAE, fixed prior</td><td>7.84 / 8.03</td><td>16.99 / 17.20</td><td>54.79 / 55.61</td></tr>
+            <tr class="ours"><td>CVAE, adaptive prior</td><td>7.95 / 8.07</td><td>17.34 / 17.77</td><td>55.82 / 62.43</td></tr>
+          </tbody>
+          <caption><strong>Table A3: Inference latency (ms, median / 95th percentile)</strong> of the
+          final LIBERO-Spatial checkpoints, 400 timed calls per head and scope.</caption>
+        </table>
+      </div>
+      <div class="narrow-text">
+        <p>All six heads were timed on the same NVIDIA RTX PRO 6000 Blackwell Max-Q GPU with batch
+        size 1 and $H=8$, in BF16 except the normalizing-flow inverse, which runs in FP32. Each head
+        was warmed up and then timed on the same eight fixed observations in two opposite head orders.
+        <em>Head</em> times the action head alone, <em>+&nbsp;DINOv2</em> adds image-feature
+        extraction, and <em>Full policy</em> adds image preprocessing and the Qwen3-VL-2B forward
+        pass; camera capture, model loading, and simulator or robot execution are excluded. The
+        adaptive prior adds 608,576 parameters to the fixed-prior head. The timings are repeated calls
+        of one model per head on one machine and describe these checkpoints rather than providing a
+        latency guarantee.</p>
+      </div>
+
+      <h3 class="subhead" id="app-b4">B.4 Latent-Space Visualization</h3>
+      <figure>
+        <img src="static/images/appendix_problem_definition_clean.png"
+             alt="t-SNE of validation posterior means for three prior choices">
+        <figcaption><strong>Figure A1: t-SNE of validation posterior means for three prior choices on
+        five RoboTwin&nbsp;2.0 tasks.</strong> Colors denote task identity. The embedding uses
+        perplexity 30 and random seed 0; it is qualitative and does not establish reuse of shared
+        manipulation primitives.</figcaption>
+      </figure>
+      <div class="narrow-text">
+        <p>Fig.&nbsp;A1 embeds the 32-dimensional posterior means $\mu_q(o,A)$ saved by each SFT run.
+        The fixed-prior representation has substantial cross-task overlap, the per-task prior forms
+        more separated task-associated regions, and the adaptive prior shows both organization and
+        overlap. These patterns are consistent with the prior changing latent organization, but t-SNE
+        distances do not measure action similarity or causal reuse of low-level skills.</p>
+      </div>
+
+      <h3 class="subhead" id="app-b5">B.5 RoboTwin&nbsp;2.0 Validation Curves</h3>
+      <figure>
+        <img src="static/images/appendix_validation_curve.png"
+             alt="Validation L1 for matched fixed- and adaptive-prior CVAE heads">
+        <figcaption><strong>Figure A2: Validation L1 for matched fixed- and adaptive-prior CVAE
+        heads.</strong> Both variants use a frozen Qwen3-VL-2B backbone and the same joint 40k-step
+        RoboTwin&nbsp;2.0 schedule. Curves are shown for the five available tasks.</figcaption>
+      </figure>
+      <div class="narrow-text">
+        <p>The adaptive-prior run has lower validation L1 on the five plotted tasks throughout the
+        recorded checkpoints. PPS has the largest average reduction, about 19%. These curves come from
+        one training seed and do not include uncertainty bands; they are reconstruction diagnostics
+        rather than direct measurements of Eq.&nbsp;(13) of the paper. Like all validation L1 values
+        in this work, they are computed with the latent drawn from the posterior, which sees the
+        target chunk, and therefore measure reconstruction rather than deployment prediction
+        error.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- C. Hyperparameters                                                  -->
+  <!-- =================================================================== -->
+  <section class="section appendix" id="app-hparams">
+    <div class="container narrow">
+      <h2 class="section-title">C. Hyperparameters and Refinement Details</h2>
+      <p>This section collects the hyperparameters of both training stages. Table&nbsp;A4 covers the
+      full InternVL2-8B pipeline behind every result outside the smaller Qwen3-VL-2B studies,
+      Table&nbsp;A5 covers the Qwen3-VL-2B pipeline of the controlled action-head comparison, and
+      Table&nbsp;A6 covers chunk-residual RFT. Within each table the fixed- and adaptive-prior
+      variants share every entry, so the prior is the only difference between them.</p>
+
+      <h3 class="subhead" id="app-c1">C.1 Full-Pipeline SFT Configuration</h3>
+      <div class="table-wrap">
+        <table class="results-table compact">
+          <thead><tr><th>Setting</th><th>LIBERO</th><th>RoboTwin&nbsp;2.0</th></tr></thead>
+          <tbody>
+            <tr><td>VLM backbone</td><td colspan="2">InternVL2-8B</td></tr>
+            <tr><td>VLM adaptation</td><td colspan="2">full fine-tuning</td></tr>
+            <tr><td>Trainable modules</td><td colspan="2">CVAE action head and prior</td></tr>
+            <tr><td>Action dimension</td><td>7</td><td>14</td></tr>
+            <tr><td>Demonstrations</td><td>filtered official</td><td>1,000 per task</td></tr>
+            <tr><td>Evaluation</td><td>500 / suite</td><td>100 seeds / task</td></tr>
+            <tr><td>Inference</td><td colspan="2">one prior sample per chunk</td></tr>
+            <tr><td>Hardware</td><td colspan="2">8&times; A800 80&nbsp;GB</td></tr>
+          </tbody>
+          <caption><strong>Table A4: Full-pipeline SFT configuration.</strong> The fixed- and
+          adaptive-prior variants share every setting listed here, so the prior is the only difference
+          between them.</caption>
+        </table>
+      </div>
+
+      <h3 class="subhead" id="app-c2">C.2 Controlled SFT Configuration</h3>
+      <div class="table-wrap">
+        <table class="results-table compact">
+          <thead><tr><th>Setting</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>VLM / image encoder</td><td>Qwen3-VL-2B / DINOv2-S</td></tr>
+            <tr><td>Trainable modules</td><td>CVAE action head and prior</td></tr>
+            <tr><td>Latent dimension</td><td>32</td></tr>
+            <tr><td>Chunk length / action dim.</td><td>8 / 7</td></tr>
+            <tr><td>Action-head hidden dimension</td><td>512</td></tr>
+            <tr><td>Optimizer</td><td>AdamW, lr $=10^{-4}$</td></tr>
+            <tr><td>Weight decay / betas</td><td>$10^{-4}$ / $(0.9,0.95)$</td></tr>
+            <tr><td>Schedule</td><td>cosine, 200-step warmup</td></tr>
+            <tr><td>Training budget</td><td>40k updates</td></tr>
+            <tr><td>Validation split</td><td>5%</td></tr>
+            <tr><td>Evaluation</td><td>50 episodes &times; 10 tasks</td></tr>
+            <tr><td>Inference</td><td>one prior sample per chunk</td></tr>
+          </tbody>
+          <caption><strong>Table A5: Controlled LIBERO-Spatial SFT configuration.</strong> The fixed and
+          observation-conditioned CVAE variants share these settings.</caption>
+        </table>
+      </div>
+
+      <h3 class="subhead" id="app-c3">C.3 Chunk-Residual RFT Configuration</h3>
+      <p>The implementation uses three rollout actors and a five-rank distributed data-parallel (DDP)
+      learner on one eight-GPU node. Each replay item stores the chunk-start observation, the composed
+      behavior chunk, per-step rewards, cumulative terminal flags, and the next observation. Because
+      the stochastic CVAE latent is internal policy noise rather than critic state, the learner draws a
+      fresh base chunk when evaluating the current policy, while the replayed behavior action remains
+      the critic target action.</p>
+      <p>The residual actor is trained on the chunk-level SAC objective together with a behavior
+      anchor. Write $A_k=A_k^{\mathrm{base}}+\Delta A_k$ for the chunk the current policy composes at
+      $o_t$ and $A_k^{\mathrm{beh}}$ for the chunk that was actually executed and stored in replay.
+      Over a sampled batch $\mathcal B$ the actor loss is
+      $$
+      \begin{aligned}
+      \mathcal L_{\pi}(\omega)={}&\Edist{\mathcal B}{\alpha\log\pi_\omega^\Delta(\Delta A_k\mid o_t,A_k^{\mathrm{base}})
+      -\min_{i}Q_{\xi_i}(o_t,A_k)}\\
+      &+\lambda_{\mathrm{BC}}\,\Edist{\mathcal B}{\big\lVert A_k-A_k^{\mathrm{beh}}\big\rVert_2^2} ,
+      \end{aligned} \tag{A8}
+      $$
+      with the squared error averaged over the $Hd_a$ chunk entries, which is the convention the
+      reported $\lambda_{\mathrm{BC}}$ values assume. The coefficient is held at $0.5$ for the first 2k
+      updates and then annealed on a cosine schedule over the next 20k to a floor of $0.05$, as listed
+      in Table&nbsp;A6. The anchor holds the composed chunk near the data while the warm-started
+      critics are still inaccurate away from the demonstration distribution, and its decay releases
+      that constraint once online data has corrected them.</p>
+      <p><strong>Which entropy is regularized.</strong> Let $B=A_k^{\mathrm{base}}$ denote the base
+      chunk sampled from the frozen SFT policy at $o$, with law $b(\cdot\mid o)$, and
+      $\Delta=\Delta A_k$. The log-density in the actor loss and in the critic target is conditioned
+      on the sampled $B$, so the regularized quantity is the conditional residual entropy
+      $\mathbb E_{B\sim b(\cdot\mid o)}[\mathcal H(\Delta\mid o,B)]$. The composed chunk $A=B+\Delta$
+      has the mixture density $\rho(a\mid o)=\int\pi_\omega^\Delta(a-B\mid o,B)\,b(dB\mid o)$. Since
+      adding $B$ is a translation for fixed $(o,B)$, $\mathcal H(A\mid O,B)=\mathcal H(\Delta\mid O,B)$
+      and hence $\mathcal H(A\mid O)=\mathcal H(\Delta\mid O,B)+I(A;B\mid O)$ whenever these entropies
+      are finite. Freezing the base policy does not make the mutual-information term vanish or stay
+      constant as the residual changes, so the objective is not the marginal entropy of the composed
+      policy.</p>
+      <p><strong>Critic warm start.</strong> Before online interaction, the critics are trained for
+      $N_{\mathrm{off}}$ updates on chunk transitions built from the demonstrations (Algorithm&nbsp;1
+      of the paper).</p>
+      <p><strong>Chunk-level return.</strong> The chunk reward sums the $H$ primitive rewards up to the
+      first termination without within-chunk discounting, and bootstrapping uses $\Gamma=\gamma^H$
+      between chunks. This is the chunk-level objective of Eq.&nbsp;(19) of the paper; matching the
+      primitive-step discounted return exactly would require weighting the $j$-th reward of a chunk
+      by $\gamma^j$.</p>
+      <div class="table-wrap">
+        <table class="results-table compact">
+          <thead><tr><th>Setting</th><th>LIBERO</th><th>RoboTwin&nbsp;2.0</th></tr></thead>
+          <tbody>
+            <tr><td>Chunk length $H$</td><td>8</td><td>10</td></tr>
+            <tr><td>Action dimension</td><td>7</td><td>14</td></tr>
+            <tr><td>Residual scale $s_\Delta$</td><td>0.1</td><td>0.5</td></tr>
+            <tr><td>Actor / critic width</td><td>256 / 256</td><td>256 / 256</td></tr>
+            <tr><td>Actor / critic layers</td><td>3 / 3</td><td>3 / 3</td></tr>
+            <tr><td>Actor learning rate</td><td>$2\times10^{-4}$</td><td>$2\times10^{-4}$</td></tr>
+            <tr><td>Critic learning rate</td><td>$4\times10^{-4}$</td><td>$4\times10^{-4}$</td></tr>
+            <tr><td>Primitive discount $\gamma$</td><td>0.99</td><td>0.99</td></tr>
+            <tr><td>Target update $\tau$</td><td>0.005</td><td>0.005</td></tr>
+            <tr><td>Entropy coefficient $\alpha$</td><td>0.01 (fixed)</td><td>0.01 (fixed)</td></tr>
+            <tr><td>BC weight</td><td>$0.5\rightarrow0.05$</td><td>$0.5\rightarrow0.05$</td></tr>
+            <tr><td>BC hold / cosine decay</td><td>2k / 20k</td><td>2k / 20k</td></tr>
+            <tr><td>Batch size per learner rank</td><td>8</td><td>8</td></tr>
+            <tr><td>Maximum learner updates</td><td>200k</td><td>200k</td></tr>
+          </tbody>
+          <caption><strong>Table A6: Chunk-residual SAC hyperparameters.</strong> The residual itself is
+          tanh-bounded before being added to the frozen base chunk.</caption>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- D. Execution efficiency                                             -->
+  <!-- =================================================================== -->
+  <section class="section alt appendix" id="app-efficiency">
+    <div class="container">
+      <h2 class="section-title">D. Execution-Efficiency Diagnostic</h2>
+      <div class="narrow-text">
+        <p>Fig.&nbsp;A3 reports the success-conditioned mean steps to first success for every LIBERO
+        task before and after residual RFT, with the pooled suite figures of Fig.&nbsp;4 of the paper
+        shown alongside them. Each mean is taken over the episodes that the respective policy solves
+        (its own successful episodes), not over the episodes that both policies solve. Because failed
+        episodes are excluded, this diagnostic can change both when successful trajectories become
+        shorter and when the set of successful rollouts changes. We therefore report it alongside
+        success rate and do not interpret it as an all-rollout latency measure.</p>
+      </div>
+      <figure>
+        <img src="static/images/appendix_rft_efficiency_pertask.png"
+             alt="Per-task steps to first success before and after residual RFT">
+        <figcaption><strong>Figure A3: Per-task steps to first success before and after residual
+        RFT.</strong> Each pair is one LIBERO task, and the rightmost pair in each panel pools that
+        suite's ten tasks. Percentages are the relative reduction. Panels use independent y axes,
+        since the Long tasks are about 2.5 times as long as the others. Lower is better.</figcaption>
+      </figure>
+      <div class="narrow-text">
+        <p>Every task shortens. The per-task reductions span 13.4% to 18.6% on Spatial, 6.0% to 11.4%
+        on Object, 16.2% to 22.1% on Goal, and 14.6% to 20.3% on Long. Each of those bands is about
+        five to six points wide, against a 10.5-point range separating the four suite means, so which
+        suite a task belongs to predicts its reduction better than its position within that suite
+        does. Object has both the lowest mean and the smallest reductions overall. Absolute cost varies
+        far more than the relative gain, since the Long tasks start between 180 and 400 steps while
+        several Spatial and Goal tasks start below 100. The caveat above applies at task level as well,
+        since a task whose set of successful rollouts changes under RFT contributes a reduction that
+        shorter trajectories alone do not explain.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- E. Real robot                                                       -->
+  <!-- =================================================================== -->
+  <section class="section appendix" id="app-real">
+    <div class="container narrow">
+      <h2 class="section-title">E. Real-Robot Deployment</h2>
+      <p>The physical platform pairs two AgileX PiPER arms with a head camera and two wrist cameras,
+      arranged to match the simulated RoboTwin&nbsp;2.0 tabletop. We describe the interface as
+      implemented in the released deployment code. The policy outputs absolute 14-dimensional targets,
+      six joint angles in radians and one gripper opening in $[0,1]$ per arm, which the driver
+      converts to the arm's native units (0.001&deg; per joint unit; the gripper opening scaled to a
+      maximum of 70,000 units). Each camera is captured at 640&times;480 and 30&nbsp;fps, resized to
+      320&times;240 with area interpolation, JPEG-encoded at quality 85, and sent to the policy server
+      in the order head, left, right; the server converts the images to RGB and applies the InternVL
+      preprocessing (tiles of 448&times;448, at most three per image). The deployment wrapper sends
+      only the first action of each predicted chunk to the arms and then queries the policy again.
+      Before each trial both arms move to a fixed initial joint configuration at reduced speed and
+      settle for 2&nbsp;s.</p>
+      <div class="table-wrap">
+        <table class="results-table compact">
+          <thead><tr><th>Successes</th><th>Interval (%)</th><th>Successes</th><th>Interval (%)</th></tr></thead>
+          <tbody>
+            <tr><td>0/10</td><td>[0.0, 27.8]</td><td>6/10</td><td>[31.3, 83.2]</td></tr>
+            <tr><td>1/10</td><td>[1.8, 40.4]</td><td>7/10</td><td>[39.7, 89.2]</td></tr>
+            <tr><td>2/10</td><td>[5.7, 51.0]</td><td>8/10</td><td>[49.0, 94.3]</td></tr>
+            <tr><td>3/10</td><td>[10.8, 60.3]</td><td>9/10</td><td>[59.6, 98.2]</td></tr>
+            <tr><td>4/10</td><td>[16.8, 68.7]</td><td>10/10</td><td>[72.2, 100.0]</td></tr>
+            <tr><td>5/10</td><td>[23.7, 76.3]</td><td></td><td></td></tr>
+          </tbody>
+          <caption><strong>Table A7: 95% Wilson intervals for ten real-robot trials</strong>, applicable
+          to every per-task entry of Tab.&nbsp;5 of the paper.</caption>
+        </table>
+      </div>
+      <p>With ten trials per task, a per-task interval spans 40 to 55 points (Table&nbsp;A7), so the
+      per-task differences in Tab.&nbsp;5 of the paper are not individually distinguishable from
+      evaluation noise. Pooled over the six tasks, the fixed-prior SFT, adaptive-prior SFT, and
+      adaptive-prior RFT policies reach 21/60 [24.2, 47.6], 26/60 [31.6, 55.9], and 37/60
+      [49.0, 72.9].</p>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="container">
+      <p>
+        <a href="index.html">Back to the ADAPT-M project page</a>.
+        Page template adapted from the
+        <a href="https://github.com/nerfies/nerfies.github.io">Nerfies</a> academic project page.
+        Source available under
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+      </p>
+    </div>
+  </footer>
+
+</body>
+</html>
