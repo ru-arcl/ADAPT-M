@@ -31,7 +31,7 @@
 # ---------------------------------------------------------------------------
 # HARD CONSTRAINT -- THE TWO BACKBONES CANNOT SHARE A PROCESS (or an env):
 #   Qwen3-VL requires transformers 4.57.x  (conda envs: RoboTwin, libero-clean)
-#   InternVL-8B legacy code requires transformers 4.44.x (conda env: RoboTwin_t44)
+#   InternVL2-8B legacy code requires transformers 4.44.x (conda env: RoboTwin_t44)
 #   and breaks on 4.57.
 # The Python-side backbone registry therefore uses LAZY IMPORTS: importing the
 # registry must not import either backend; only the selected backend module is
@@ -87,11 +87,11 @@ BACKBONE_DESC[qwen3vl]="[DEFAULT] Qwen3-VL-2B-Instruct, frozen. transformers 4.5
 # NOT shipped inside the checkpoint dir -- so trust_remote_code alone cannot load it.
 # ---------------------------------------------------------------------------
 BACKBONE_VLM[internvl8b]="internvl8b"
-BACKBONE_CKPT[internvl8b]="/path/to/Code/Dataset/ckpt_dir/internvl_sft_model/033126_robotwin_internvl_8B_full_9_ALL_tasks_D405_v0306/checkpoint-42140"
+BACKBONE_CKPT[internvl8b]="/path/to/internvl2_8b_checkpoint"
 BACKBONE_ENV[internvl8b]="RoboTwin_t44"
-BACKBONE_PYTHONPATH[internvl8b]="/path/to/Code/VLA_RL_litao_0327_RL_LOOP/InternVL/internvl_chat"
+BACKBONE_PYTHONPATH[internvl8b]="/path/to/InternVL/internvl_chat"
 BACKBONE_HIDDEN[internvl8b]="4096"
-BACKBONE_DESC[internvl8b]="[ALTERNATIVE] InternVL-8B (InternVLChatModel), frozen. transformers 4.44 + InternVL repo on PYTHONPATH. hidden 4096 -> proj_hidden_state_4096."
+BACKBONE_DESC[internvl8b]="[ALTERNATIVE] InternVL2-8B (InternVLChatModel), frozen. transformers 4.44 + InternVL repo on PYTHONPATH. hidden 4096 -> proj_hidden_state_4096."
 
 # Deterministic order for sweeps / docs. One-line edit to reorder/extend.
 BACKBONE_ORDER=(qwen3vl internvl8b)

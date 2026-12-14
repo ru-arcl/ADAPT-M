@@ -209,13 +209,13 @@ Behavior worth knowing:
   JSONs, and flags the case where heads were evaluated with inconsistent budgets — those
   rows are *not* apples-to-apples and the caption says so.
 
-Example of the printed layout (numbers are illustrative):
+Layout of the printed table (`xx.x` stands for a success rate in %):
 
 ```
 Head                    T0    T1  ...    T9  Overall
 ---------------------------------------------------
-Diffusion             50.0  48.0  ...  46.0     47.2
-Fixed prior           84.0  80.0  ...  82.0     81.8
+Diffusion             xx.x  xx.x  ...  xx.x     xx.x
+Fixed prior           xx.x  xx.x  ...  xx.x     xx.x
 ```
 
 ---
@@ -235,7 +235,7 @@ extra column.
 - Episodes use LIBERO's stored init states in order (`init_states[ep]`) and `env.seed(0)`,
   so a rerun of the same checkpoint uses the same initial conditions. Head sampling
   is stochastic (CVAE `z`, diffusion/flow noise, the NF base sample) and is *not* seeded, so per-task SR can
-  move by a few points between runs; ±(1/N) granularity per task at N episodes.
+  differ between runs of the same checkpoint; the granularity is 1/N per task at N episodes.
 - Images are rotated 180° at load (OpenVLA convention) — matching the data-prep script.
 - Success is LIBERO's `done` flag within `MAX_STEPS`; timeouts count as failures.
 - Replace every `/path/to/...` placeholder with your own paths.

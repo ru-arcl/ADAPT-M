@@ -24,7 +24,7 @@ import warnings
 # The action head is conditioned on a single pooled hidden vector produced by the (frozen) VLM
 # backbone. Its width depends on the backbone:
 #   * Qwen3-VL-2B-Instruct  -> 2048   (default; what every released checkpoint was trained with)
-#   * InternVL-8B (InternLM2-7B LLM) -> 4096
+#   * InternVL2-8B (InternLM2-7B LLM) -> 4096
 # Both projections are always instantiated so that state-dict keys stay identical across
 # backbones; only one of them is used at run time. The mapping below is part of the checkpoint
 # format -- these attribute names must never be renamed or re-shaped.
@@ -72,7 +72,7 @@ def project_vlm_hidden_state(module, hidden_state):
     else:
         width = int(declared)
         if width != actual:
-            # The tensor is the ground truth; honour it, but say so loudly once. This usually
+            # The tensor is the ground truth; honor it, but say so loudly once. This usually
             # means the backbone and the head were configured with different widths.
             key = (type(module).__name__, width, actual)
             if key not in _VLM_WIDTH_MISMATCH_WARNED:
@@ -91,7 +91,7 @@ def project_vlm_hidden_state(module, hidden_state):
         raise ValueError(
             f"{type(module).__name__}: unsupported VLM hidden size {width}. "
             f"Supported widths are {list(SUPPORTED_VLM_HIDDEN_SIZES)} "
-            f"(2048 = Qwen3-VL-2B, 4096 = InternVL-8B)."
+            f"(2048 = Qwen3-VL-2B, 4096 = InternVL2-8B)."
         )
     proj = getattr(module, proj_name, None)
     if proj is None:
@@ -277,7 +277,7 @@ class ACTWithStyleVaribleZ(VLMHiddenStateProjectionMixin, nn.Module):
             self.proj_text_emb = nn.Linear(384, hidden_dim) # project text embedding to 512 dim
         
         # Width of the VLM conditioning vector this head is configured for
-        # (2048 = Qwen3-VL-2B text hidden size, 4096 = InternVL-8B / InternLM2-7B).
+        # (2048 = Qwen3-VL-2B text hidden size, 4096 = InternVL2-8B / InternLM2-7B).
         # Declared here so the projection below is picked by configuration rather than
         # by inspecting the incoming tensor shape.
         self.vlm_hidden_size = resolve_vlm_hidden_size(config, default=2048)
@@ -1085,7 +1085,7 @@ class ACTWithDistributionPlan1(VLMHiddenStateProjectionMixin, nn.Module):
         #                         nn.Linear(1024, hidden_dim)    # project to the head's target width
         #                         )
         # Width of the VLM conditioning vector this head is configured for
-        # (2048 = Qwen3-VL-2B text hidden size, 4096 = InternVL-8B / InternLM2-7B).
+        # (2048 = Qwen3-VL-2B text hidden size, 4096 = InternVL2-8B / InternLM2-7B).
         # Declared here so the projection below is picked by configuration rather than
         # by inspecting the incoming tensor shape.
         self.vlm_hidden_size = resolve_vlm_hidden_size(config, default=2048)
@@ -1330,7 +1330,7 @@ class ACTWithDistributionPlan2(VLMHiddenStateProjectionMixin, nn.Module):
             self.proj_text_emb = nn.Linear(384, hidden_dim) # project text embedding to 512 dim
         
         # Width of the VLM conditioning vector this head is configured for
-        # (2048 = Qwen3-VL-2B text hidden size, 4096 = InternVL-8B / InternLM2-7B).
+        # (2048 = Qwen3-VL-2B text hidden size, 4096 = InternVL2-8B / InternLM2-7B).
         # Declared here so the projection below is picked by configuration rather than
         # by inspecting the incoming tensor shape.
         self.vlm_hidden_size = resolve_vlm_hidden_size(config, default=2048)
@@ -1926,7 +1926,7 @@ class ACTWithDistributionPlan3(VLMHiddenStateProjectionMixin, nn.Module):
         #                         nn.Linear(1024, hidden_dim)    # project to the head's target width
         #                         )
         # Width of the VLM conditioning vector this head is configured for
-        # (2048 = Qwen3-VL-2B text hidden size, 4096 = InternVL-8B / InternLM2-7B).
+        # (2048 = Qwen3-VL-2B text hidden size, 4096 = InternVL2-8B / InternLM2-7B).
         # Declared here so the projection below is picked by configuration rather than
         # by inspecting the incoming tensor shape.
         self.vlm_hidden_size = resolve_vlm_hidden_size(config, default=2048)
@@ -2179,7 +2179,7 @@ class ACTWithDistributionPlan4(VLMHiddenStateProjectionMixin, nn.Module):
         #                 nn.Linear(1024, hidden_dim)    # project to the head's target width
         #                 )
         # Width of the VLM conditioning vector this head is configured for
-        # (2048 = Qwen3-VL-2B text hidden size, 4096 = InternVL-8B / InternLM2-7B).
+        # (2048 = Qwen3-VL-2B text hidden size, 4096 = InternVL2-8B / InternLM2-7B).
         # Declared here so the projection below is picked by configuration rather than
         # by inspecting the incoming tensor shape.
         self.vlm_hidden_size = resolve_vlm_hidden_size(config, default=4096)
@@ -2555,7 +2555,7 @@ class ACTWithDistributionPlan5(VLMHiddenStateProjectionMixin, nn.Module):
         #                 nn.Linear(1024, hidden_dim)    # project to the head's target width
         #                 )
         # Width of the VLM conditioning vector this head is configured for
-        # (2048 = Qwen3-VL-2B text hidden size, 4096 = InternVL-8B / InternLM2-7B).
+        # (2048 = Qwen3-VL-2B text hidden size, 4096 = InternVL2-8B / InternLM2-7B).
         # Declared here so the projection below is picked by configuration rather than
         # by inspecting the incoming tensor shape.
         self.vlm_hidden_size = resolve_vlm_hidden_size(config, default=4096)
@@ -2935,7 +2935,7 @@ class ACT(VLMHiddenStateProjectionMixin, nn.Module):
         #                         nn.Linear(1024, hidden_dim)    # project to the head's target width
         #                         )
         # Width of the VLM conditioning vector this head is configured for
-        # (2048 = Qwen3-VL-2B text hidden size, 4096 = InternVL-8B / InternLM2-7B).
+        # (2048 = Qwen3-VL-2B text hidden size, 4096 = InternVL2-8B / InternLM2-7B).
         # Declared here so the projection below is picked by configuration rather than
         # by inspecting the incoming tensor shape.
         self.vlm_hidden_size = resolve_vlm_hidden_size(config, default=2048)

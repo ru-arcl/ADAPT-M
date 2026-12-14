@@ -13,7 +13,7 @@ Why `hidden_size` is a *declared* property
 ------------------------------------------
 `models/detr/modeling_action_head.py` owns two input projections,
 `proj_hidden_state_2048` (Qwen3-VL-2B, 2048-d) and `proj_hidden_state_4096`
-(InternVL-8B / InternLM2-7B, 4096-d). Historically the head picked one by
+(InternVL2-8B / InternLM2-7B, 4096-d). Historically the head picked one by
 inspecting `hidden_state.shape[-1]` at runtime. With a backbone registry the
 width is known *before* the first forward pass, so the wrapper can select the
 projection from `backbone.hidden_size` instead. The parameter names and shapes

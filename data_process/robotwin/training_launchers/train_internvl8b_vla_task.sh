@@ -1,6 +1,6 @@
 #!/bin/bash
-# InternVL-8B VLA (VLM frozen + CVAE-ACT action expert) single-task fine-tune.
-# Continues from the InternVL-8B RoboTwin SFT ckpt; trains only the ACT/CVAE action head
+# InternVL2-8B VLA (VLM frozen + CVAE-ACT action expert) single-task fine-tune.
+# Continues from the InternVL2-8B RoboTwin SFT ckpt; trains only the ACT/CVAE action head
 # (DETR-style, ResNet18 per camera, KL+L1) on the frozen VLM's last-token hidden state.
 # 8-GPU torchrun + DeepSpeed ZeRO-1. z-score norm (mean/std) from dataset_stats_all_task.pkl.
 # Large batch for high GPU power. Saves latest model every epoch (spot-resume safe).

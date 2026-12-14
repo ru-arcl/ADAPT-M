@@ -1,14 +1,14 @@
-"""Unit conversion between RoboTwin/model action space and AgileX Piper control units.
+"""Unit conversion between RoboTwin/model action space and AgileX PiPER control units.
 
 This is the sim -> real unit layer for `sim2real/`. It is deliberately pure numpy: no
 torch, no zmq, no robot SDK, so it imports (and self-tests) on the robot host, on the GPU
 host, and in CI alike. Every other file in `sim2real/` routes its numbers through here.
 
-Units summary (memorise this, every bug in a sim2real stack lives here):
+Units summary (memorize this, every bug in a sim2real stack lives here):
 
   * model / sim space  -- what the policy emits and consumes:
       joint angles in RADIANS, gripper NORMALIZED to [0, 1] (0 = closed, 1 = open).
-  * Piper control space -- what `JointCtrl` / `GripperCtrl` accept:
+  * PiPER control space -- what `JointCtrl` / `GripperCtrl` accept:
       joints in 0.001-DEGREE INTEGER TICKS, gripper in RAW COUNTS 0..gripper_max.
 
   Actions are ABSOLUTE JOINT TARGETS, never deltas. Applying an action twice is a no-op,
@@ -43,7 +43,7 @@ import numpy as np
 
 ArrayLike = Union[float, Sequence[float], np.ndarray]
 
-# 1 radian = 180/pi degrees = 180000/pi ticks, because a Piper tick is 0.001 degree.
+# 1 radian = 180/pi degrees = 180000/pi ticks, because a PiPER tick is 0.001 degree.
 RAD_TO_PIPER_JOINT = 180.0 * 1000.0 / np.pi
 PIPER_JOINT_TO_RAD = np.pi / (180.0 * 1000.0)
 
@@ -54,15 +54,15 @@ PIPER_JOINT_TO_RAD = np.pi / (180.0 * 1000.0)
 # Passing the wrong one rescales every gripper command by 8/7 (or 7/8), which reads on
 # hardware as "the gripper never quite closes" rather than as a unit bug.
 # TODO: confirm which maximum your training data was collected with, and
-# re-derive it from the Piper URDF/SDK for your own rig.
+# re-derive it from the PiPER URDF/SDK for your own rig.
 PIPER_GRIPPER_MAX_CONTROL_YOUR_ROBOT = 70000
 PIPER_GRIPPER_MAX_AGX = 80000
 
-# AgileX Piper mechanical joint limits in RAW control units (0.001 deg), joint_1..joint_6.
+# AgileX PiPER mechanical joint limits in RAW control units (0.001 deg), joint_1..joint_6.
 # From the robot vendor's mechanical spec. A sim-trained policy can emit poses that are
 # perfectly legal in the sim URDF but outside the real arm's envelope; commanding those is
 # how a first live run ends in a hard stop.
-# RIG-SPECIFIC. TODO: re-derive from the Piper URDF/SDK for your own rig.
+# RIG-SPECIFIC. TODO: re-derive from the PiPER URDF/SDK for your own rig.
 PIPER_JOINT_LIMITS_RAW = (
     (-150000, 150000),   # joint_1  +/-150 deg
     (0, 180000),         # joint_2  0..180 deg
@@ -127,7 +127,7 @@ def _validate_gripper_max(gripper_max: int) -> float:
 
 # ------------------------------------------------------------------ joints (rad <-> tick)
 def robotwin_joint_to_piper_joint(joint_rad: ArrayLike) -> np.ndarray:
-    """RoboTwin joint radians -> Piper `JointCtrl` raw units (0.001 degree ticks).
+    """RoboTwin joint radians -> PiPER `JointCtrl` raw units (0.001 degree ticks).
 
     Returns int32. Does NOT apply the mechanical limits -- call `clip_piper_joint_cmd`
     before sending anything to the arm.
@@ -137,7 +137,7 @@ def robotwin_joint_to_piper_joint(joint_rad: ArrayLike) -> np.ndarray:
 
 
 def piper_joint_to_robotwin_joint(joint_raw: ArrayLike) -> np.ndarray:
-    """Piper raw joints (0.001 degree ticks) -> RoboTwin joint radians (float32)."""
+    """PiPER raw joints (0.001 degree ticks) -> RoboTwin joint radians (float32)."""
     joint_raw = _as_1d_float(joint_raw, "piper_joint_to_robotwin_joint")
     return (joint_raw * PIPER_JOINT_TO_RAD).astype(np.float32)
 
@@ -147,7 +147,7 @@ def robotwin_gripper_to_piper(
     gripper_open: ArrayLike,
     gripper_max: int = PIPER_GRIPPER_MAX_CONTROL_YOUR_ROBOT,
 ) -> np.ndarray:
-    """Normalized gripper opening [0, 1] -> Piper raw gripper counts [0, gripper_max].
+    """Normalized gripper opening [0, 1] -> PiPER raw gripper counts [0, gripper_max].
 
     Shape-preserving: a scalar in gives a 0-d int32 array out (so `int(...)` works), a
     vector in gives a vector out.
@@ -167,7 +167,7 @@ def piper_gripper_to_robotwin(
     gripper_raw: ArrayLike,
     gripper_max: int = PIPER_GRIPPER_MAX_CONTROL_YOUR_ROBOT,
 ) -> np.ndarray:
-    """Piper raw gripper counts -> normalized opening [0, 1] (float32).
+    """PiPER raw gripper counts -> normalized opening [0, 1] (float32).
 
     Shape-preserving, same convention as `robotwin_gripper_to_piper`. Values above
     `gripper_max` (the encoder can read slightly past full open) are silently clipped to 1.
@@ -182,7 +182,7 @@ def robotwin_action_to_piper_action(
     action: ArrayLike,
     gripper_max: int = PIPER_GRIPPER_MAX_CONTROL_YOUR_ROBOT,
 ) -> np.ndarray:
-    """RoboTwin action (7 or 14 dim) -> Piper raw control units, same width, int32.
+    """RoboTwin action (7 or 14 dim) -> PiPER raw control units, same width, int32.
 
     7  -> [j1..j6 ticks, gripper counts]
     14 -> [L j1..j6 ticks, L gripper counts, R j1..j6 ticks, R gripper counts]
@@ -212,7 +212,7 @@ def piper_action_to_robotwin_action(
     action: ArrayLike,
     gripper_max: int = PIPER_GRIPPER_MAX_CONTROL_YOUR_ROBOT,
 ) -> np.ndarray:
-    """Piper raw command/state (7 or 14 dim) -> RoboTwin action units, float32.
+    """PiPER raw command/state (7 or 14 dim) -> RoboTwin action units, float32.
 
     Exact inverse of `robotwin_action_to_piper_action` up to tick quantization
     (<= MAX_JOINT_QUANTIZATION_RAD per joint). This is the direction the client uses to
@@ -238,7 +238,7 @@ def piper_action_to_robotwin_action(
 
 # ------------------------------------------------------------------------ safety clamp
 def clip_piper_joint_cmd(cmd6: ArrayLike) -> tuple[np.ndarray, int]:
-    """Clamp a 6-dim RAW Piper joint command to `PIPER_JOINT_LIMITS_RAW`.
+    """Clamp a 6-dim RAW PiPER joint command to `PIPER_JOINT_LIMITS_RAW`.
 
     Returns (clamped_int32_6, n_clipped), where `n_clipped` is how many of the six entries
     the clamp actually changed. Callers MUST surface a non-zero `n_clipped` -- on a

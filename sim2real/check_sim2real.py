@@ -75,7 +75,7 @@ EXPECTED_FILES = (
     "run_client.sh",
 )
 
-# One Piper joint tick is 0.001 deg = pi/180000 rad = 1.745e-5 rad, and
+# One PiPER joint tick is 0.001 deg = pi/180000 rad = 1.745e-5 rad, and
 # robotwin_joint_to_piper_joint() rounds to the nearest tick, so a rad -> raw -> rad round
 # trip loses at most half a tick (8.7e-6 rad). 1e-4 rad (0.0057 deg) is ~11x that margin.
 ROUNDTRIP_TOL_RAD = 1e-4
@@ -86,7 +86,7 @@ CLAMP_TEST_MARGIN_RAW = 10000
 
 # VLM conditioning width per backbone registry key. Source: models/detr/modeling_action_head.py
 # (proj_hidden_state_2048 / proj_hidden_state_4096, DEFAULT_VLM_HIDDEN_SIZE=2048) and
-# models/backbones/: qwen3vl = Qwen3-VL-2B (2048), internvl8b = InternVL-8B/InternLM2-7B (4096).
+# models/backbones/: qwen3vl = Qwen3-VL-2B (2048), internvl8b = InternVL2-8B/InternLM2-7B (4096).
 VLM_HIDDEN_SIZES = {"qwen3vl": 2048, "internvl8b": 4096}
 
 # DINOv2 hidden widths (HF facebook/dinov2-{small,base,large}). models/dino_backbone.py reads
@@ -763,7 +763,7 @@ def _check_nf_head(rep, sd, train_args):
     else:
         want_w = _nf_conditioner_out_width(coupling, mask_type, ip[1], layers[0])
         if want_w is None:
-            rep.warn(f"unrecognised nf_coupling_type={coupling!r} / nf_mask_type={mask_type!r}; "
+            rep.warn(f"unrecognized nf_coupling_type={coupling!r} / nf_mask_type={mask_type!r}; "
                      f"conditioner output width {fl[0]} not interpreted")
         elif fl[0] == want_w:
             detail = (f"= 2 x {ip[1]} (shift + log_scale per channel)" if coupling == "affine"
@@ -867,7 +867,7 @@ def section_4_ckpt(rep, ckpt_path, train_args, opts):
                  f"keys, which only {sorted(set(foreign.values()))} builds: args.json does not "
                  f"belong to this checkpoint")
     if unknown:
-        rep.warn(f"unrecognised top-level prefixes {unknown} for head_type={head_type} "
+        rep.warn(f"unrecognized top-level prefixes {unknown} for head_type={head_type} "
                  f"(expected {sorted(allowed)}) -- TODO: confirm they are legitimate "
                  f"trainable parameters of this wrapper")
     if not foreign and not unknown:
@@ -881,7 +881,7 @@ def section_4_ckpt(rep, ckpt_path, train_args, opts):
         if detected == expected:
             rep.ok(f"prior submodule signature = {detected} (matches args.json)")
         elif detected == "unknown":
-            rep.warn(f"unrecognised prior_latent_proj key set {sorted(sub)}; expected {expected}")
+            rep.warn(f"unrecognized prior_latent_proj key set {sorted(sub)}; expected {expected}")
         else:
             rep.fail(f"prior submodule signature says {detected} but args.json says {expected} "
                      f"(prior_latent_proj keys: {sorted(sub)}). Rebuilding from this args.json "

@@ -1,4 +1,4 @@
-"""InternVL-8B backbone adapter (InternVLChat + InternLM2-7B, 4096-d).
+"""InternVL2-8B backbone adapter (InternVLChat + InternLM2-7B, 4096-d).
 
 **transformers 4.44 only.** The legacy InternVL modeling code breaks on
 transformers 4.57 (which Qwen3-VL requires), so the two backbones cannot share
@@ -46,7 +46,7 @@ import torch
 from models.backbones.base import VLMBackbone
 
 INTERNVL_REPO_PATH = (
-    "/path/to/Code/VLA_RL_litao_0327_RL_LOOP/InternVL/internvl_chat"
+    "/path/to/InternVL/internvl_chat"
 )
 
 # Same generation config as the reference trainer (short greedy-ish decode; we
@@ -67,7 +67,7 @@ def _import_internvl():
                                                   InternVLChatModel)
     except ImportError as e:  # pragma: no cover - env-dependent
         raise ImportError(
-            "Could not import 'internvl.model.internvl_chat'. The InternVL-8B "
+            "Could not import 'internvl.model.internvl_chat'. The InternVL2-8B "
             "modeling code is NOT vendored in this repo and is NOT inside the "
             "checkpoint dir; put the InternVL repo on PYTHONPATH:\n"
             f"    export PYTHONPATH={INTERNVL_REPO_PATH}:$PYTHONPATH\n"
@@ -79,7 +79,7 @@ def _import_internvl():
 
 
 class InternVL8BBackbone(VLMBackbone):
-    """Frozen InternVL-8B producing a (B, 4096) conditioning vector.
+    """Frozen InternVL2-8B producing a (B, 4096) conditioning vector.
 
     Args:
         path: checkpoint dir (``architectures=[InternVLChatModel]``).
@@ -137,7 +137,7 @@ class InternVL8BBackbone(VLMBackbone):
         if self._frozen:
             self.freeze()
 
-        # Declared width — 4096 for the InternLM2-7B LLM inside InternVL-8B.
+        # Declared width — 4096 for the InternLM2-7B LLM inside InternVL2-8B.
         llm_cfg = config.llm_config
         hidden = llm_cfg["hidden_size"] if isinstance(llm_cfg, dict) else llm_cfg.hidden_size
         self._hidden_size = int(hidden)

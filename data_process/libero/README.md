@@ -16,14 +16,13 @@ Raw LIBERO-Spatial demos → cleaned training HDF5 (no-op filtered, successful d
 256×256 obs) + a stats pkl, in one pass. Output is directly consumable by both
 `datasets.dataset_libero_spatial` (SFT) and `rl/env/libero_vec_env.py` (RFT).
 
-Run in the **`libero-clean`** conda env (the only one with the `libero` sim package):
+Run in an env with the LIBERO simulator installed (top-level `README.md` §2):
 ```bash
 MUJOCO_GL=egl python data_process/libero/regenerate_libero_spatial.py \
   --raw_dir /path/to/dataset/LIBERO_data/libero_spatial \
   --out_dir /path/to/dataset/LIBERO_data_adaptm/libero_spatial \
   [--tasks 0 1 2] [--max_demos_per_task N] [--resolution 256] [--overwrite]
 ```
-SLURM launcher: `scripts/data/sbatch_regen_libero_spatial_subset.sh`.
 
 Output dir contains:
 - `<task_name>_demo.hdf5` per task (groups `data/demo_i/{actions, states, robot_states,
@@ -62,5 +61,5 @@ single-data layouts, and the generic (non-single-task) JSON processor `4.process
 
 > **Note on RFT:** the live ADAPT-M LIBERO RFT path uses **online** rollouts
 > (`rl/env/libero_vec_env.py`), not these offline q-chunking buffers. They are retained for
-> offline-replay experiments and as the LIBERO counterpart to
-> `robotwin/rl/`.
+> offline-replay experiments and as the LIBERO counterpart to stage [3] of
+> `robotwin/pipeline/`.

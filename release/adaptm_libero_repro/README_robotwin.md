@@ -58,6 +58,11 @@ LIBERO.
 * **RFT:** `rl/sac/sac_actor.py` / `rl/sac/sac_learner.py` (and the PPO counterparts) with
   `--env_type robotwin` and a RoboTwin config JSON. The actor/learner contract is the one
   described in [`rft/README.md`](rft/README.md); only the env flags and the config change.
+  **The RoboTwin2.0 env builder is not included in this release.** With `--env_type robotwin`
+  the actors load `build_robotwin_train_envs`, `get_robotwin_vec_env_num` and
+  `shape_step_rewards_112225` from an external module (`ADAPTM_LEGACY_ENV_PATH`, with
+  `ADAPTM_LEGACY_REPO_ROOT` added to `sys.path`). RoboTwin2.0 RFT therefore needs a module
+  that provides these three functions; LIBERO RFT runs from this repository alone.
 
 Notes:
 * Several RoboTwin defaults are placeholder paths (`/path/to/...`); pass every path

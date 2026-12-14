@@ -1,6 +1,6 @@
-"""Verification smoke test for the InternVL-8B VLM backbone.
+"""Verification smoke test for the InternVL2-8B VLM backbone.
 
-Checks that the frozen InternVL-8B checkpoint can be loaded and that it yields the
+Checks that the frozen InternVL2-8B checkpoint can be loaded and that it yields the
 conditioning vector the CVAE action head expects: the LAST-layer hidden state at the
 LAST token, of width 4096 (which feeds `proj_hidden_state_4096` in the action head).
 
@@ -13,7 +13,7 @@ Why this is not a plain `AutoModel.from_pretrained(trust_remote_code=True)`:
 
 Run (single GPU, transformers 4.44 env):
     conda activate RoboTwin_t44
-    export PYTHONPATH=/path/to/Code/VLA_RL_litao_0327_RL_LOOP/InternVL/internvl_chat:$PYTHONPATH
+    export PYTHONPATH=/path/to/InternVL/internvl_chat:$PYTHONPATH
     python release/_verify/verify_internvl8b_backbone.py --ckpt <path> [--batch 2]
 """
 import argparse
@@ -22,8 +22,7 @@ import traceback
 
 import torch
 
-DEFAULT_CKPT = ("/path/to/Code/Dataset/ckpt_dir/internvl_sft_model/"
-                "033126_robotwin_internvl_8B_full_9_ALL_tasks_D405_v0306/checkpoint-42140")
+DEFAULT_CKPT = "/path/to/internvl2_8b_checkpoint"
 EXPECTED_HIDDEN = 4096
 
 
@@ -75,7 +74,7 @@ def main():
         for p in model.parameters():
             p.requires_grad = False
         n_par = sum(p.numel() for p in model.parameters())
-        log("ok", f"InternVL-8B loaded and frozen ({n_par/1e9:.2f}B params, bf16, cuda)")
+        log("ok", f"InternVL2-8B loaded and frozen ({n_par/1e9:.2f}B params, bf16, cuda)")
     except Exception as e:
         log("FAIL", f"model load failed: {e}")
         traceback.print_exc()
@@ -144,7 +143,7 @@ def main():
         for f in failures:
             log("  -", f)
         return 1
-    log("VERDICT", "PASS -- InternVL-8B loads frozen and emits a (B, 4096) conditioning "
+    log("VERDICT", "PASS -- InternVL2-8B loads frozen and emits a (B, 4096) conditioning "
                    "vector compatible with the action head's proj_hidden_state_4096.")
     return 0
 

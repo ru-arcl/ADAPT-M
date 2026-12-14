@@ -10,7 +10,7 @@ Backbone selection goes through ``models.backbones.build_backbone`` (a registry
 with LAZY imports: importing the registry never imports a backend, only the
 selected backend module is imported inside the factory).  This matters because
 the supported backbones cannot share a process — Qwen3-VL needs
-transformers>=4.57 while the legacy InternVL-8B code needs transformers 4.44.
+transformers>=4.57 while the legacy InternVL2-8B code needs transformers 4.44.
 
 Backward compatibility:
   * Default ``vlm_backbone="qwen3vl"`` reproduces today's behavior exactly.

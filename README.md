@@ -209,7 +209,7 @@ Two processes, two hosts, one ZMQ REQ/REP socket:
   ROBOT HOST                                     GPU HOST
   sim2real/piper_client.py                       sim2real/action_server.py
     RealSense frames ─┐                            │
-    Piper joint state ┴─► msgpack REQ ────────────►│ AdaptMPolicy.predict()
+    PiPER joint state ┴─► msgpack REQ ────────────►│ AdaptMPolicy.predict()
                                                    │   frozen Qwen3-VL-2B + DINOv2-small
                                                    │   + CVAE / diffusion / flow-matching
                                                    │     / normalizing-flow head
@@ -330,7 +330,8 @@ Known limits of this release:
   only train with `qwen3vl`.
 * The RoboTwin2.0 path has no wrapper scripts; see
   `release/adaptm_libero_repro/README_robotwin.md`. The RoboTwin2.0 data and the simulator
-  are not bundled.
+  are not bundled, and the RoboTwin2.0 RFT actors need an env-builder module that is not
+  included (LIBERO RFT does not).
 * The `sim2real/` software path (unit conversion, wire protocol, checkpoint loading, offline
   checks) is covered by self-tests; its hardware layer (`pyrealsense2` / `piper_sdk`) has not
   been run against a physical arm as part of this release.

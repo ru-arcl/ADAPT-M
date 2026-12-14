@@ -1,5 +1,5 @@
 {
-  "_comment": "Bigres0.5 variant — residual_scale=0.5, all else default. Test if direct template edit avoids the silent-DDP-hang that launcher patch triggers for residual_scale=0.3.",
+  "_comment": "RoboTwin2.0 SAC config (14-dim action, chunk 10, residual_scale 0.5)",
   "chunk_size": 10,
   "action_dim": 14,
   "state_dim": 14,

@@ -2,7 +2,7 @@
 
 HARD CONSTRAINT: importing this module must import **neither** backend.
 Qwen3-VL needs transformers 4.57 (envs ``RoboTwin`` / ``libero-clean``) while
-the legacy InternVL-8B code needs transformers 4.44 (env ``RoboTwin_t44``) and
+the legacy InternVL2-8B code needs transformers 4.44 (env ``RoboTwin_t44``) and
 crashes on 4.57. Therefore the registry stores *import paths as strings* and
 only ``importlib``-imports the selected backend, inside :func:`build_backbone`.
 

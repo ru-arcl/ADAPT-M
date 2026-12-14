@@ -2,7 +2,7 @@
 
 Public API (all lazy — importing this package imports NO backend, so it is safe
 in both the transformers-4.57 env used by Qwen3-VL and the transformers-4.44 env
-used by the legacy InternVL-8B code)::
+used by the legacy InternVL2-8B code)::
 
     from models.backbones import build_backbone, list_backbones, VLMBackbone
 

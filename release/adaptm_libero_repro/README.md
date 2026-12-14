@@ -124,9 +124,9 @@ Set these once:
 ```bash
 export REPO_ROOT=/path/to/ADAPT-M
 export RELEASE=$REPO_ROOT/release/adaptm_libero_repro
-export LIBERO_DATA_ROOT=/big/scratch/LIBERO_data_no_noops/libero_spatial   # not inside the repo
+export LIBERO_DATA_ROOT=/path/to/LIBERO_data_no_noops/libero_spatial       # not inside the repo
 export STATS_PATH=$LIBERO_DATA_ROOT/libero_spatial_stats.pkl
-export RUNS=/big/scratch/adaptm_heads                                      # ckpts + results
+export RUNS=/path/to/adaptm_runs                                           # checkpoints + eval JSONs
 export QWEN_PATH=/path/to/Qwen3-VL-2B-Instruct
 export DINO_PATH=/path/to/dinov2-small
 cd "$REPO_ROOT"
@@ -262,9 +262,9 @@ Architecture, every environment variable, SAC-vs-PPO guidance and troubleshootin
 * **No datasets.** LIBERO-Spatial belongs to the LIBERO authors; download and regenerate it
   yourself (`data/README.md`).
 * **No checkpoints.** Neither SFT checkpoints nor RFT snapshots are shipped.
-* **Not the full pipeline.** The paper's main LIBERO and RoboTwin2.0 results use an
-  InternVL2-8B backbone continued-pretrained on robot data. These launchers use the frozen
-  Qwen3-VL-2B-Instruct + DINOv2-small stack of the controlled action-head comparison.
+* **Not the full pipeline.** The paper's main LIBERO and RoboTwin2.0 experiments use the full
+  InternVL2-8B pipeline. These launchers use the frozen Qwen3-VL-2B-Instruct + DINOv2-small
+  stack of the controlled action-head comparison.
 * **No LIBERO evaluator for RFT snapshots.** `sft/eval_libero_spatial.py` scores SFT
   checkpoints only. Use the actor-side online success rate, or re-run the actor alone
   against a finished `ROLLOUT_DIR` (see `rft/README.md` §6).
@@ -309,6 +309,6 @@ Real-robot deployment is in `sim2real/` at the repository root; see the top-leve
 * Episodes use LIBERO's stored init states in order and `env.seed(0)`, so a rerun of the
   same checkpoint starts from the same initial conditions.
 * Head sampling at eval time (CVAE latent, diffusion/flow noise, NF base sample) is not
-  seeded, so per-task success moves by a few points between reruns of the same checkpoint;
-  the granularity is 1/N per task at N episodes.
+  seeded, so per-task success can differ between reruns of the same checkpoint. The
+  granularity is 1/N per task at N episodes.
 * `ckpt_best.pt` is selected by validation L1.

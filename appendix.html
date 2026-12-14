@@ -573,8 +573,10 @@
     <div class="container narrow">
       <h2 class="section-title">E. Real-Robot Deployment</h2>
       <p>The physical platform pairs two AgileX PiPER arms with a head camera and two wrist cameras,
-      arranged to match the simulated RoboTwin2.0 tabletop. We describe the interface as
-      implemented in the released deployment code. The policy outputs absolute 14-dimensional targets,
+      arranged to match the simulated RoboTwin2.0 tabletop. We describe the interface of the
+      deployment code used with the InternVL2-8B policies. The <code>sim2real/</code> folder of the
+      code repository is a separate implementation for the Qwen3-VL-2B stack and has its own
+      defaults. The policy outputs absolute 14-dimensional targets,
       six joint angles in radians and one gripper opening in $[0,1]$ per arm, which the driver
       converts to the arm's native units (0.001&deg; per joint unit; the gripper opening scaled to a
       maximum of 70,000 units). Each camera is captured at 640&times;480 and 30&nbsp;fps, resized to

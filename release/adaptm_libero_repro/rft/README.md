@@ -102,7 +102,7 @@ If you only have one GPU, set `ACTOR_GPU=0 LEARNER_GPU=0` and shrink
 |---|---|
 | `SFT_DIR` with `args.json` + `ckpt_latest.pt` | the `train/` component of this release |
 | `STATS_PATH` = `libero_spatial_stats.pkl` | `compute_libero_spatial_stats(...)` in `datasets/dataset_libero_spatial.py` |
-| `QWEN_PATH`, `DINO_PATH` | frozen backbones (defaults point at the in-house copies; override for your machine) |
+| `QWEN_PATH`, `DINO_PATH` | frozen backbones (the defaults are placeholder paths; override them for your machine) |
 
 ---
 
@@ -157,7 +157,7 @@ on the sweep script**.
 | `SFT_ARGS` | `${SFT_DIR}/args.json` | override if your args live elsewhere |
 | `STATS_PATH` | *(required)* | LIBERO action/state normalization stats |
 | `ROLLOUT_DIR` / `ROLLOUT_ROOT` | *(required)* | output dir / sweep parent dir |
-| `QWEN_PATH`, `DINO_PATH` | in-house paths | frozen backbones |
+| `QWEN_PATH`, `DINO_PATH` | placeholder paths | frozen backbones |
 | `ENV_NUM` | `2` | parallel LIBERO envs in the actor |
 | `EP_STEPS` | `64` | max env steps per episode |
 | `ONLINE_UPDATES` | `60` | learner updates → **the run length** |
@@ -215,9 +215,8 @@ Both JSONs (`rl/<algo>/configs/<algo>_config_libero.json`) are LIBERO-specific:
 - **`bc_weight_init: 0.5`** — weight of the **behavior anchor**: an MSE term pulling
   the effective action back toward the action actually taken in the collected data.
   It is held for `--bc_hold_steps` updates, then decayed (cosine) over
-  `--bc_decay_steps` to `--bc_weight_min`. Together with `residual_scale` this is
-  what makes early RFT monotone rather than destructive; drop it to 0 only once the
-  run is clearly improving.
+  `--bc_decay_steps` to `--bc_weight_min`. Together with `residual_scale` it keeps the
+  composed chunk near the data while the warm-started critics are still inaccurate.
 - **`discount: 0.99`**, **`tau: 0.005`** (SAC target-net Polyak), **`num_qs: 2`**
   (twin critics), **`clip_eps: 0.2` / `vf_coef: 0.5` / `ent_coef: 0.0`** (PPO) —
   standard values; the SAC values match Table A6 of the paper.
@@ -234,8 +233,7 @@ RFT writes **residual-policy snapshots**, not full SFT checkpoints:
 
 The quickest in-loop signal is the actor's own online success rate: it is logged to
 `launch_logs/actor.log` and to `${ROLLOUT_DIR}/shared/actor_metrics/` / the offline
-W&B run, and it is measured under the *current* residual policy, so a rising curve
-there is the RFT gain.
+W&B run, and it is measured under the *current* residual policy.
 
 Note that `sft/eval_libero_spatial.py` (the `eval/` component of this release)
 evaluates the **SFT checkpoint only** — it has no hook for loading an RL snapshot.

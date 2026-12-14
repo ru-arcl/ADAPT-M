@@ -1,4 +1,4 @@
-# `sim2real/` — deploying an ADAPT-M policy on a real AgileX Piper
+# `sim2real/` — deploying an ADAPT-M policy on a real AgileX PiPER
 
 This folder is the real-robot half of the release. `release/adaptm_libero_repro/` holds the
 **simulation** launchers; this folder takes a checkpoint produced by `sft/train_sft.py` and
@@ -27,7 +27,7 @@ Two processes on two hosts, coupled by one ZMQ REQ/REP socket:
   ──────────                                     ────────
   sim2real/piper_client.py                       sim2real/action_server.py
     RealSense frames ─┐                            │
-    Piper joint state ┴─► msgpack REQ ────────────►│ AdaptMPolicy.predict()
+    PiPER joint state ┴─► msgpack REQ ────────────►│ AdaptMPolicy.predict()
                                                    │   Qwen3-VL-2B  (frozen)
                                                    │   DINOv2-small (frozen)
                                                    │   CVAE / diffusion / flow-matching
@@ -36,7 +36,7 @@ Two processes on two hosts, coupled by one ZMQ REQ/REP socket:
 ```
 
 * **The server speaks sim units only** — joint angles in radians, gripper normalized `[0,1]`,
-  actions are **absolute joint targets, never deltas**. It knows nothing about Piper.
+  actions are **absolute joint targets, never deltas**. It knows nothing about PiPER.
 * **The client owns the sim→real conversion** (`robotwin_piper_utils.py`) and every safety
   limiter. This split is deliberate: the unit layer is the part most likely to be wrong on a
   new rig, and it is the part you can test with `numpy` alone.
@@ -47,7 +47,7 @@ Two processes on two hosts, coupled by one ZMQ REQ/REP socket:
 
 | file | what it is |
 |---|---|
-| `robotwin_piper_utils.py` | the sim→real unit layer: rad ↔ 0.001-deg ticks, gripper `[0,1]` ↔ raw counts, the 7/14-dim `robotwin_action_to_piper_action` conversion, and the Piper mechanical joint clamp. Pure numpy. **`python sim2real/robotwin_piper_utils.py` runs its own round-trip self-test.** |
+| `robotwin_piper_utils.py` | the sim→real unit layer: rad ↔ 0.001-deg ticks, gripper `[0,1]` ↔ raw counts, the 7/14-dim `robotwin_action_to_piper_action` conversion, and the PiPER mechanical joint clamp. Pure numpy. **`python sim2real/robotwin_piper_utils.py` runs its own round-trip self-test.** |
 | `adaptm_policy.py` | loads `ckpt` + its sibling `args.json`, rebuilds the exact head topology that was trained, and turns one observation into one denormalized action chunk |
 | `action_server.py` | ZMQ REP server (GPU host), msgpack wire |
 | `piper_client.py` | ZMQ REQ client (robot host): cameras, joint state, conversion, safety limiters, recording |
@@ -79,7 +79,7 @@ Do not skip a rung. Each one fails loudly and cheaply if something is wrong.
 ```bash
 python sim2real/robotwin_piper_utils.py
 ```
-Round-trips radians → Piper ticks → radians and asserts the error is below the quantization
+Round-trips radians → PiPER ticks → radians and asserts the error is below the quantization
 floor, checks the gripper mapping at both `gripper_max` conventions, and checks that the
 mechanical clamp reports the right number of clipped joints.
 
@@ -164,7 +164,7 @@ or the run stops at "no joint feedback on `can_right`".
 
 ## 5. The sim→real conversion, in one place
 
-| quantity | sim / model space | Piper control space | conversion |
+| quantity | sim / model space | PiPER control space | conversion |
 |---|---|---|---|
 | arm joints | radians | integer **0.001 degree** ticks | `× 180000/π`, rounded |
 | gripper | normalized `[0,1]` | raw counts `0..gripper_max` | `× gripper_max`, rounded |
@@ -188,7 +188,7 @@ Re-derive these limits from the PiPER URDF/SDK for your arm revision, and set
 |---|---|---|---|
 | action clipped to the training envelope (`action_min/max` from the stats pickle) | server | on | `n_clipped` in the reply and in `trajectory.jsonl` |
 | per-step joint rate limit — vs. the **measured** pose for step 0 of a chunk, vs. the previously **applied** command for the steps after it | client | 0.35 rad | `n_rate_limited`, printed and logged |
-| Piper mechanical joint clamp | client | always | `n_joint_clamped`, printed and logged |
+| PiPER mechanical joint clamp | client | always | `n_joint_clamped`, printed and logged |
 | gripper clipped to `[0, max_gripper]`; `speed` and `gripper_effort` clipped to the SDK's bands | client | always | a `[warn]` line naming the arm and both values, per occurrence |
 
 Every one of these overwrites the policy's output. That is the right trade on hardware, but it

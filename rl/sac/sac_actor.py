@@ -66,7 +66,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--robotwin_task_config", default="demo_randomized")
     p.add_argument("--robotwin_ckpt_setting", default="demo_randomized")
     p.add_argument("--robotwin_instruction_type", default="unseen")
-    p.add_argument("--robotwin_root", default="/path/to/Code/VLA_RL_litao_0327_RL_LOOP/RoboTwin")
+    p.add_argument("--robotwin_root", default="/path/to/RoboTwin")
     p.add_argument("--robotwin_seed_file", default="")
     p.add_argument("--robotwin_env_gpu_ids", default="", help="comma-separated env GPU ids")
     p.add_argument("--robotwin_instruction", default="Grab the hammer and hit the block.",
@@ -111,16 +111,17 @@ def _build_legacy_for_env():
     """Load the legacy module just for env-builder helpers (no model load).
 
     EXTERNAL DEPENDENCY: the RoboTwin simulator + the legacy env-builder module are
-    NOT vendored into ADAPT-M-main. These defaults point at the original VLA_RL repo
-    where the env lives; override with env vars ADAPTM_LEGACY_ENV_PATH /
-    ADAPTM_LEGACY_REPO_ROOT when running elsewhere.
+    NOT part of this repository. The defaults below are placeholders. Set
+    ADAPTM_LEGACY_ENV_PATH to a module that provides build_robotwin_train_envs,
+    get_robotwin_vec_env_num and shape_step_rewards_112225, and ADAPTM_LEGACY_REPO_ROOT
+    to the directory that module needs on sys.path.
     """
     legacy_path = os.environ.get(
         "ADAPTM_LEGACY_ENV_PATH",
-        "/path/to/Code/VLA_RL_litao_0327_RL_LOOP/InternVL/internvl_chat/internvl/train/0513_RoboTwin_RL_loop_latent_residual_SAC.py")
+        "/path/to/robotwin_env_builder.py")
     extra_sys = os.environ.get(
         "ADAPTM_LEGACY_REPO_ROOT",
-        "/path/to/Code/VLA_RL_litao_0327_RL_LOOP/InternVL/internvl_chat")
+        "/path/to/robotwin_env_builder_root")
     return load_legacy_module(legacy_path=legacy_path, extra_sys_path=extra_sys)
 
 

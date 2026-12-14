@@ -3,8 +3,8 @@
 # ADAPT-M sim2real -- PIPER CLIENT LAUNCHER  (runs on the ROBOT host)
 # =============================================================================
 # Starts `python -m sim2real.piper_client`: reads the RealSense cameras and the
-# AgileX Piper joint state, asks the action server (run_server.sh) for an action
-# chunk, converts it from RoboTwin units (radians, gripper 0..1) into Piper
+# AgileX PiPER joint state, asks the action server (run_server.sh) for an action
+# chunk, converts it from RoboTwin units (radians, gripper 0..1) into PiPER
 # control units (0.001 deg ticks, raw gripper counts) and drives the arms.
 #
 # THIS SCRIPT MOVES A ROBOT. Read the safety block below before DRY_RUN=0.
@@ -80,7 +80,7 @@
 #   MAX_GRIPPER     gripper raw full-open count              (default 70000)
 #   CHUNK_HORIZON   actions executed per server call         (default 1)
 #   HZ              playback rate when CHUNK_HORIZON > 1     (default 5)
-#   SPEED           Piper JointCtrl speed, percent 1..100    (default 30)
+#   SPEED           PiPER JointCtrl speed, percent 1..100    (default 30)
 #   MAX_JOINT_DELTA per-step joint rate limit, radians       (default 0.35;
 #                   0 turns the limiter OFF, it does not mean "do not move")
 #   INIT_POSE       none | stats | zero                      (default stats)
@@ -175,7 +175,7 @@ fi
   || die "CHUNK_HORIZON must be an integer >= 1 (got '${CHUNK_HORIZON}')"
 [[ "${MAX_STEPS}"     =~ ^[0-9]+$ ]] || die "MAX_STEPS must be an integer >= 0 (0 = unlimited, got '${MAX_STEPS}')"
 [[ "${SPEED}"         =~ ^[0-9]+$ ]] && (( SPEED >= 1 && SPEED <= 100 )) \
-  || die "SPEED is the Piper joint-speed percentage, 1..100 (got '${SPEED}')"
+  || die "SPEED is the PiPER joint-speed percentage, 1..100 (got '${SPEED}')"
 [[ "${HZ}"              =~ ^[0-9]+([.][0-9]+)?$ ]] || die "HZ must be a positive number (got '${HZ}')"
 [[ "${MAX_JOINT_DELTA}" =~ ^[0-9]+([.][0-9]+)?$ ]] \
   || die "MAX_JOINT_DELTA must be a non-negative number of radians (got '${MAX_JOINT_DELTA}')"
@@ -341,7 +341,7 @@ cat <<EOF
 EOF
 
 if [[ "${DRY_RUN}" == "1" ]]; then
-  echo "[client] DRY RUN -- no arm is commanded. Converted Piper commands are printed only."
+  echo "[client] DRY RUN -- no arm is commanded. Converted PiPER commands are printed only."
   echo "[client] Set DRY_RUN=0 to move ${MOVES}."
 else
   echo "[client] *** LIVE: ${MOVES} (${CANS}) WILL MOVE on the first server reply. ***"

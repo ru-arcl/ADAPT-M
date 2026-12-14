@@ -9,7 +9,7 @@ to execute open-loop before re-querying.
 
 This server speaks MODEL/SIM units only: joint angles in RADIANS, gripper NORMALIZED [0, 1],
 and every action is an ABSOLUTE joint target (never a delta). It does not know anything about
-Piper control units -- that conversion lives on the robot host
+PiPER control units -- that conversion lives on the robot host
 (`sim2real/robotwin_piper_utils.py`, used by `sim2real/piper_client.py`).
 
 Wire protocol (ZMQ REP, msgpack):
@@ -94,7 +94,7 @@ CAMERA_ALIASES = {
 
 # Tolerance for a one-time WARNING on the incoming state only; nothing is modified. Gripper
 # dims are normalized [0, 1] in model space, so a value well outside that range almost always
-# means the client skipped piper_gripper_to_robotwin() and is sending raw Piper counts.
+# means the client skipped piper_gripper_to_robotwin() and is sending raw PiPER counts.
 GRIPPER_RANGE_MARGIN = 0.05
 
 
@@ -211,7 +211,7 @@ def serve_forever(policy, sock, msgpack, instruction, task_id, render_wh=None):
                 unknown = sorted(k for k in msg if k not in REQUEST_KEYS and k not in warned_keys)
                 if unknown:
                     warned_keys.update(unknown)
-                    print(f"[warn] ignoring unrecognised request key(s) {unknown}: instruction and "
+                    print(f"[warn] ignoring unrecognized request key(s) {unknown}: instruction and "
                           f"task_id come from this server's CLI, not from the request", flush=True)
                 for field in ("images", "state"):
                     if field not in msg:
@@ -234,7 +234,7 @@ def serve_forever(policy, sock, msgpack, instruction, task_id, render_wh=None):
                         warned_gripper = True
                         print(f"[warn] state dim(s) {off} = {[round(float(state[i]), 4) for i in off]} "
                               f"lie outside the normalized gripper range [0, 1]; the policy was "
-                              f"trained on gripper in [0, 1] -- is the client sending RAW Piper "
+                              f"trained on gripper in [0, 1] -- is the client sending RAW PiPER "
                               f"counts? (see robotwin_piper_utils.piper_gripper_to_robotwin)",
                               flush=True)
 
@@ -392,7 +392,7 @@ def main():
     print(f"[server] render size   = "
           f"{'native (as received)' if render_wh is None else '%dx%d' % render_wh}")
     print(f"[server] units         = joints in radians, gripper [0,1], ABSOLUTE targets; the "
-          f"Piper unit conversion happens on the client")
+          f"PiPER unit conversion happens on the client")
     for name in policy.camera_names:
         print(f"[server] request keys accepted for {name!r}: {accepted_request_keys(name)}")
     print(f"[server] {bar}", flush=True)

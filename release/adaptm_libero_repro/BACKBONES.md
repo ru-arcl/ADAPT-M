@@ -30,10 +30,6 @@ the projection choice, the head, the training loop — is written against this c
 The `.detach()` is part of the contract: the VLM is frozen in every configuration in this
 repo, and no gradient ever flows back into it.
 
-Reference for item 4 on the InternVL side is the working legacy trainer
-`…/VLA_RL_litao_0327_RL_LOOP/InternVL/internvl_chat/internvl/train/internvla_finetune_action_head_with_distribution_plan_2_robotwin_D405.py`,
-which uses exactly that `batch_chat` → `hidden_states[-1][-1][:, -1, :]` extraction.
-
 ---
 
 ## 2. Selecting a backbone
@@ -100,12 +96,12 @@ There is no version of `transformers` that satisfies both. Consequences:
 
 ---
 
-## 4. Why InternVL-8B needs the InternVL repo on `PYTHONPATH`
+## 4. Why InternVL2-8B needs the InternVL repo on `PYTHONPATH`
 
-The checkpoint
+A checkpoint saved by the InternVL fine-tuning code, for example
 
 ```
-/path/to/Code/Dataset/ckpt_dir/internvl_sft_model/033126_robotwin_internvl_8B_full_9_ALL_tasks_D405_v0306/checkpoint-42140
+/path/to/internvl2_8b_checkpoint
 ```
 
 declares `architectures = ["InternVLChatModel"]`, `model_type = internvl_chat`, and its
@@ -118,7 +114,7 @@ remote code to trust.
 The modeling code lives in the InternVL repo instead:
 
 ```
-/path/to/Code/VLA_RL_litao_0327_RL_LOOP/InternVL/internvl_chat/internvl/model/internvl_chat/
+/path/to/InternVL/internvl_chat/internvl/model/internvl_chat/
     modeling_internvl_chat.py
     configuration_internvl_chat.py
     modeling_intern_vit.py
@@ -128,7 +124,7 @@ The modeling code lives in the InternVL repo instead:
 so the load path is an explicit import with that directory on `PYTHONPATH`:
 
 ```bash
-export PYTHONPATH=/path/to/Code/VLA_RL_litao_0327_RL_LOOP/InternVL/internvl_chat:$PYTHONPATH
+export PYTHONPATH=/path/to/InternVL/internvl_chat:$PYTHONPATH
 python -c "from internvl.model.internvl_chat import InternVLChatModel"
 ```
 
@@ -149,7 +145,7 @@ this registry existed:
 | backbone | conditioning width | projection module used |
 |---|---|---|
 | Qwen3-VL-2B | 2048 | `proj_hidden_state_2048` — `Linear(2048→1024) → … → hidden_dim` |
-| InternVL-8B | 4096 | `proj_hidden_state_4096` — `Linear(4096→2048) → Linear(2048→1024) → … → hidden_dim` |
+| InternVL2-8B | 4096 | `proj_hidden_state_4096` — `Linear(4096→2048) → Linear(2048→1024) → … → hidden_dim` |
 
 Selection used to be inferred from the tensor shape (`if hidden_state.shape[-1] == 2048 …
 elif … == 4096`). Driving it from the backbone's **declared** hidden size instead is
@@ -163,7 +159,7 @@ clearer and fails earlier, but it is a change of *selection logic only*:
 
 ---
 
-## 6. Verifying the InternVL-8B backbone
+## 6. Verifying the InternVL2-8B backbone
 
 `release/_verify/verify_internvl8b_backbone.py` is a standalone smoke test: it loads the
 frozen checkpoint, checks the declared hidden size is 4096, runs one `batch_chat` forward,
@@ -173,9 +169,9 @@ asserts the conditioning vector is `(B, 4096)` and finite, and pushes it through
 ```bash
 # transformers 4.44 env + InternVL repo on PYTHONPATH, one GPU
 conda activate RoboTwin_t44
-export PYTHONPATH=/path/to/Code/VLA_RL_litao_0327_RL_LOOP/InternVL/internvl_chat:$PYTHONPATH
-python /path/to/ADAPT-M-main/release/_verify/verify_internvl8b_backbone.py \
-    --ckpt /path/to/Code/Dataset/ckpt_dir/internvl_sft_model/033126_robotwin_internvl_8B_full_9_ALL_tasks_D405_v0306/checkpoint-42140 \
+export PYTHONPATH=/path/to/InternVL/internvl_chat:$PYTHONPATH
+python release/_verify/verify_internvl8b_backbone.py \
+    --ckpt /path/to/internvl2_8b_checkpoint \
     --batch 2
 ```
 
@@ -189,7 +185,7 @@ python ../_verify/verify_internvl8b_backbone.py --ckpt "$(backbone_ckpt internvl
 ```
 
 Exit status `0` = `[VERDICT] PASS`, `1` = failure with the reason printed. This is a GPU
-job: run it under `srun` (or on a node with a free GPU), never on a login node.
+job, so run it on a machine with a free GPU.
 
 There is no equivalent script for `qwen3vl` — the ordinary smoke test
 (`smoke/smoke_test.sh`) already exercises that path end to end.

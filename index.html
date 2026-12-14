@@ -219,7 +219,7 @@
             <tr class="delta"><td>&Delta; prior</td><td>+2.2</td><td>+3.6</td><td>+2.2</td><td>+2.8</td><td>+2.7</td></tr>
           </tbody>
           <caption>The two ADAPT-M rows are a matched pair, so &Delta; isolates the prior. Published rows
-          keep their own backbones and recipes; the paper reports further baselines.</caption>
+          keep their own backbones and recipes, and the paper reports further baselines.</caption>
         </table>
       </div>
 
@@ -241,8 +241,9 @@
         </div>
         <figure>
           <img src="static/images/rft_efficiency.png" alt="Execution efficiency before and after RFT">
-          <figcaption>Mean steps to first success before and after RFT. All forty LIBERO tasks get
-          shorter: 16.2% pooled, from 9.1% (Object) to 19.6% (Goal).</figcaption>
+          <figcaption>Mean steps to first success over successful rollouts, before and after RFT. All
+          forty LIBERO tasks get shorter, by 16.2% pooled. By suite, the reduction ranges from 9.1% on
+          Object to 19.6% on Goal.</figcaption>
         </figure>
       </div>
 
@@ -298,7 +299,7 @@
           <strong>Simulation (top) and real robot (bottom) for the six transferred tasks.</strong>
           Top row: each task in RoboTwin2.0 with domain randomization, replayed from the official
           expert data for reference. Bottom row: real-robot rollouts of the transferred policy. The sim
-          clips are retimed to line up with the real ones; Place Phone Stand plays at 2&times;.
+          clips are retimed to line up with the real ones, and Place Phone Stand plays at 2&times;.
         </figcaption>
       </figure>
 

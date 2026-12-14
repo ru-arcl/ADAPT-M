@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Robot-host client for the ADAPT-M action server: cameras + Piper arms <-> ZMQ REQ/msgpack.
+"""Robot-host client for the ADAPT-M action server: cameras + PiPER arms <-> ZMQ REQ/msgpack.
 
 One step of the loop:
   1. read one frame per camera (RealSense) and the RAW joint state of every arm that the
@@ -10,7 +10,7 @@ One step of the loop:
 
 Units (see sim2real/robotwin_piper_utils.py, which owns every conversion):
   model / sim space : joints in RADIANS, gripper NORMALIZED [0, 1]
-  Piper control     : joints in 0.001-degree integer ticks, gripper in raw counts 0..gripper_max
+  PiPER control     : joints in 0.001-degree integer ticks, gripper in raw counts 0..gripper_max
 Actions are ABSOLUTE joint targets, never deltas.
 
 Action layout (7-d single arm / 14-d bimanual):
@@ -274,7 +274,7 @@ class CameraRig:
 
 # --------------------------------------------------------------------------- arms
 class PiperArm:
-    """One AgileX Piper arm on one CAN interface.
+    """One AgileX PiPER arm on one CAN interface.
 
     `dry_run=True` opens the bus read-only: state is read, the arm is NOT enabled and no
     JointCtrl/GripperCtrl is ever issued. `use_hardware=False` does not touch piper_sdk at all
@@ -402,7 +402,7 @@ class PiperArm:
         effort = int(np.clip(effort_requested, *PIPER_GRIPPER_EFFORT_RANGE))
 
         if n_clamped:
-            warn(f"arm {self.name}: {n_clamped} joint(s) CLAMPED to the Piper mechanical limits "
+            warn(f"arm {self.name}: {n_clamped} joint(s) CLAMPED to the PiPER mechanical limits "
                  f"(the policy asked for a pose outside the real arm's envelope)")
         if gripper_raw != gripper_requested:
             # robotwin_action_to_piper_action already saturates the gripper into
@@ -565,7 +565,7 @@ def csv_floats(value: str) -> np.ndarray:
 
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(
-        description="ADAPT-M sim2real client: RealSense + AgileX Piper against the action server.",
+        description="ADAPT-M sim2real client: RealSense + AgileX PiPER against the action server.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     p.add_argument("--server_address", required=True, help="e.g. tcp://<gpu-host>:5600")
@@ -668,7 +668,7 @@ def resolve_state_dim(args: argparse.Namespace, qjoint_mean: Optional[np.ndarray
         raise ValueError("state_dim is unknown: pass --stats_path (preferred) or --state_dim")
     if state_dim not in (7, 14):
         raise ValueError(f"state_dim={state_dim}: this client only knows the 7-d single-arm and "
-                         f"14-d bimanual Piper layouts")
+                         f"14-d bimanual PiPER layouts")
     if qjoint_mean is not None and qjoint_mean.shape[0] != state_dim:
         raise ValueError(f"--state_dim {state_dim} disagrees with len(qjoint_mean)="
                          f"{qjoint_mean.shape[0]} in {args.stats_path}")

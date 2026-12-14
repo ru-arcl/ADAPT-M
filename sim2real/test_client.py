@@ -8,7 +8,7 @@ It answers the three questions you want answered *before* an arm is powered:
 
   1. does the wire work end to end (ping, request schema, reply schema, shapes, finiteness)?
   2. is the policy output physically plausible (inside the training envelope from --stats_path,
-     inside the Piper mechanical joint limits after the sim->real conversion)?
+     inside the PiPER mechanical joint limits after the sim->real conversion)?
   3. how big is the FIRST command? `||action_chunk[0] - state||` is the single most useful
      pre-flight number: a large value means the arm's very first move is a big swing.
 
@@ -234,9 +234,9 @@ def parse_state(spec, stats, state_dim_fallback):
 # analysis
 # ----------------------------------------------------------------------------------------
 def is_absolute_joint_action(camera_names, action_dim):
-    """True when the action is an absolute Piper joint target and the sim->real check applies.
+    """True when the action is an absolute PiPER joint target and the sim->real check applies.
 
-    RoboTwin/Piper actions are absolute joint targets (7-d single arm, 14-d bimanual). LIBERO
+    RoboTwin/PiPER actions are absolute joint targets (7-d single arm, 14-d bimanual). LIBERO
     actions are 7-d end-effector DELTAS, so the mechanical-limit and first-step-jump checks
     are meaningless there; the camera names are the only discriminator on the wire.
     """
@@ -607,7 +607,7 @@ def main():
         if not is_absolute_joint_action(camera_names, action_dim):
             checks.skip("piper joint limits",
                         f"action_dim={action_dim}, cameras={camera_names}: not a 7/14-d absolute "
-                        f"Piper joint target (LIBERO actions are end-effector deltas)")
+                        f"PiPER joint target (LIBERO actions are end-effector deltas)")
         else:
             tot_clamped = tot_entries = tot_grip = 0
             for c in chunks:
@@ -615,7 +615,7 @@ def main():
                 tot_clamped += n_c
                 tot_entries += n_e
                 tot_grip += n_g
-            detail = (f"{tot_clamped}/{tot_entries} joint targets outside the Piper mechanical "
+            detail = (f"{tot_clamped}/{tot_entries} joint targets outside the PiPER mechanical "
                       f"limits, {tot_grip} gripper value(s) outside [0,1] "
                       f"(gripper_max={args.max_gripper})")
             # Reported, never a hard failure: with synthetic frames the policy output is

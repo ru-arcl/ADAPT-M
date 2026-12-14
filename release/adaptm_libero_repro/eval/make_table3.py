@@ -27,15 +27,16 @@ Usage
 -----
   python eval/make_table3.py \
       --results cvae_no_prior=results/cvae_no_prior.json \
-      --results cvae_prior=results/cvae_prior.json \
+      --results cvae_task_prior=results/cvae_task_prior.json \
+      --results cvae_adaptive_prior=results/cvae_adaptive_prior.json \
       --results diffusion=results/diffusion.json \
       --results flowmatch=results/flowmatch.json \
       --results normalizing_flow=results/normalizing_flow.json \
-      --order cvae_no_prior,cvae_prior,diffusion,flowmatch,normalizing_flow \
       --out_tex results/table3.tex --out_md results/table3.md
 
-Head keys are the registry keys of configs/heads.sh (canonical:
-cvae_no_prior / cvae_prior / diffusion / flowmatch / normalizing_flow).
+Head keys are the registry keys of configs/heads.sh (canonical, in HEAD_ORDER:
+cvae_no_prior / cvae_task_prior / cvae_adaptive_prior / diffusion / flowmatch /
+normalizing_flow). Without --order, rows follow that order.
 
 Missing / unfinished heads degrade gracefully to a dash row, so you can build
 the table incrementally while evals are still running. Every head is treated

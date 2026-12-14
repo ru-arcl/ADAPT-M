@@ -1,12 +1,8 @@
-# RoboTwin data preprocessing — VLM finetune + action-head finetune
+# RoboTwin2.0 data preprocessing — VLM fine-tuning + action-head fine-tuning
 
-This is the pipeline that produced the RoboTwin D405 corpus used for (a) InternVL **VLM**
-finetuning and (b) **action-head** finetuning. Scripts are numbered in execution order.
-
-> Provenance: taken verbatim from
-> `VLA_RL_litao_0327_RL_LOOP/vla_sft/data_process/robotwin_data_process/`
-> plus the shared helpers in `data_process/common/`. The stage scripts under `pipeline/` were
-> not rewritten.
+This pipeline builds RoboTwin2.0 D405 training data for (a) InternVL2-8B **VLM**
+fine-tuning and (b) **action-head** fine-tuning. Scripts are numbered in execution order.
+The stage scripts under `pipeline/` use the shared helpers in `data_process/common/`.
 
 **The LIBERO-Spatial launchers do not need this directory.** The two paths use
 different, non-interchangeable normalization files:
@@ -94,8 +90,8 @@ python 3.RoboTwin_process_RFT_data_for_single_task_051226.py --process_task task
 ```
 
 `robotwin_task_infos.json` maps `task_0 … task_9` to directory names, instructions and horizons.
-Older dated variants (`_020526`, `_021826`, `_v0501`) are kept for provenance; `_v0306` is the one
-matching the released dataset.
+Older dated variants (`_020526`, `_021826`, `_v0501`) are kept for reference. `_v0306` writes the
+3-view file name that `datasets/dataset_multitask.py` expects (`PKL_NAME_3VIEW`).
 
 > **Duplicated on purpose.** `pipeline/robotwin_vlm_data_version.py` and
 > `pipeline/robotwin_task_infos.json` are byte-identical copies of the same files in
@@ -122,22 +118,19 @@ python -m data_process.robotwin.compute_robotwin_stats \
 ```
 
 It reuses `TASK_SPEC` / `PKL_NAME_*` / `ALL_D405_TASK_DIRS` from `datasets/dataset_multitask.py`,
-so it cannot drift from the loader, and emits the released file's full 13-key schema with
-matching dtypes (`action_{mean,std,max,min}`, `qjoint_{mean,std,max,min}`,
-`action_norm_{min,max}`, `qjoint_norm_{min,max}`, `task_embeddings_dict`) — verified against the
-released `dataset_stats_all_task.pkl`: same key set, same shapes, same dtypes.
+so it cannot drift from the loader, and emits the full 13-key schema that the loaders and
+`sim2real/` read (`action_{mean,std,max,min}`, `qjoint_{mean,std,max,min}`,
+`action_norm_{min,max}`, `qjoint_norm_{min,max}`, `task_embeddings_dict`).
 
 **Why it matters beyond training:** `sim2real/` de-normalizes the policy's output with
 `action_std` / `action_mean`, so a stats file that does not match the training data drives a real
 arm confidently to the wrong place, and there is **no runtime check** that they match. Whatever
 you train with must be the exact file you deploy with.
 
-**On matching a previously built stats file exactly:** you generally will not, and that is expected.
-Regenerating from the public 5-task `*_filterd` release and diffing against the shipped file gives
-`max|Δ| ≈ 0.15` on the means/stds, because the shipped file was pooled over the **full 9-task D405
-set** whereas the filtered release keeps only 5 task directories. What matters is
-self-consistency: normalize with statistics computed over the data you actually train on. Use
-`--compare_to` as a schema/magnitude sanity check, not as an equality test.
+**On comparing with another stats file:** statistics pooled over a different set of tasks or
+episodes differ, so do not expect an exact match. Normalize with statistics computed over the
+data you actually train on, and use `--compare_to` as a schema and magnitude sanity check, not
+as an equality test.
 
 ---
 
@@ -158,13 +151,12 @@ self-consistency: normalize with statistics computed over the data you actually 
 
 ## Caveats
 
-* The stage scripts contain **absolute paths from the original cluster** in their defaults
-  (`/path/to/...`). Override via the CLI flags, or edit the constants at the top of
-  each file — they will not run unmodified elsewhere.
+* The stage scripts contain **placeholder paths** (`/path/to/...`) in their defaults. Override
+  them via the CLI flags, or edit the constants at the top of each file; they will not run
+  unmodified.
 * Raw RoboTwin `.hdf5` rollouts are the input and are **not** included; generate them with the
   RoboTwin simulator (`collect_data.sh`) or use your own.
 * The stage scripts were run on the original corpus but have **not** been re-executed during
   packaging, so treat the first run as a smoke test on a single task.
-  `compute_robotwin_stats.py` *was* exercised during packaging on a synthetic corpus matching the
-  loader contract, which is what the 13-key schema check above refers to; it has not been re-run
-  on the real corpus.
+  `compute_robotwin_stats.py` has been exercised on a synthetic corpus that follows the loader
+  contract, not on the real corpus.

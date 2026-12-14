@@ -1,5 +1,5 @@
 #!/bin/bash
-# InternVL-8B **VLM** single-task fine-tune (stage-1 SFT, no action head).
+# InternVL2-8B **VLM** single-task fine-tune (stage-1 SFT, no action head).
 # Trains the LLM + MLP projector (ViT frozen) on one RoboTwin task's v0306 jsonl from
 # robotwin_internvl_data_D405_filterd. 8-GPU torchrun + DeepSpeed ZeRO-1, bf16, grad-ckpt.
 # "一直训练": long epoch schedule + auto-resume from the latest checkpoint (spot-safe).

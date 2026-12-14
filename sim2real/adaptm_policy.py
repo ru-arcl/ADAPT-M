@@ -14,7 +14,7 @@ Why this file exists instead of `sft/infer.py`:
   So here: forward the FULL argument set from `args.json`, and treat any state-dict key
   mismatch as a hard error.
 
-Units (see sim2real/robotwin_piper_utils.py for the conversion to Piper control units):
+Units (see sim2real/robotwin_piper_utils.py for the conversion to PiPER control units):
   model / sim space = joint angles in RADIANS, gripper NORMALIZED [0, 1].
   Actions are ABSOLUTE joint targets, never deltas.
 

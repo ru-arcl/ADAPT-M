@@ -321,7 +321,7 @@ fi
 # =============================================================================
 banner "SMOKE TEST COMPLETE"
 printf '%sAll requested steps passed%s (%ss total).\n' "${C_OK}" "${C_OFF}" "$(( $(date +%s) - _t0_all ))"
-printf 'Artefacts kept in: %s\n' "${SMOKE_OUT}"
+printf 'Artifacts kept in: %s\n' "${SMOKE_OUT}"
 printf '\nNext: launch the full runs, e.g.\n'
 printf '  DATA_ROOT=%s OUT_ROOT=<runs> MAX_STEPS=40000 bash %s\n' \
        "${DATA_ROOT}" "${RELEASE_ROOT}/train/sft_all_heads.sh"

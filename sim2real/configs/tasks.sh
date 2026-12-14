@@ -42,7 +42,7 @@
 #                  which pkl exists for a task dir is what bounds its view mode.
 #
 # The LIBERO branch of that same train_sft.py block (agentview / eye_in_hand) is
-# deliberately NOT registered here: this folder deploys to physical Piper arms,
+# deliberately NOT registered here: this folder deploys to physical PiPER arms,
 # and there is no LIBERO hardware.
 # ============================================================================
 #
