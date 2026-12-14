@@ -473,3 +473,13 @@ figcaption {
 .results-table.compact { width: auto; min-width: 60%; margin: 0 auto; }
 .results-table tr.group td { text-align: left; color: var(--muted); background: rgba(30, 58, 138, 0.03); }
 mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; }
+
+/* ===== One-line paper title on the project page ===== */
+.title.title-full {
+  font-size: 2.5rem;
+  line-height: 1.18;
+  margin: 0 auto 22px;
+}
+@media (max-width: 640px) {
+  .title.title-full { font-size: 1.8rem; }
+}
