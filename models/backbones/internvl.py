@@ -1,24 +1,22 @@
 """InternVL-8B backbone adapter (InternVLChat + InternLM2-7B, 4096-d).
 
-**transformers 4.44 only.** The legacy InternVL modelling code breaks on
+**transformers 4.44 only.** The legacy InternVL modeling code breaks on
 transformers 4.57 (which Qwen3-VL requires), so the two backbones cannot share
 a process. Use conda env ``RoboTwin_t44`` for anything that selects this
 backbone. :mod:`models.backbones.registry` imports this module lazily so that
 merely listing the available backbones never pulls in InternVL.
 
-Where the modelling code lives
+Where the modeling code lives
 ------------------------------
 The released checkpoint dir contains no ``modeling_internvl_chat.py`` /
 ``configuration_internvl_chat.py``, so ``trust_remote_code=True`` alone cannot
 load it. The classes come from the InternVL repo, which must be on
 ``PYTHONPATH``::
 
-    export PYTHONPATH=/path/to/Code/VLA_RL_litao_0327_RL_LOOP/InternVL/internvl_chat:$PYTHONPATH
+    export PYTHONPATH=/path/to/InternVL/internvl_chat:$PYTHONPATH
 
-Checkpoint used in the paper (verified accessible)::
+Expected checkpoint config (an InternVL2-8B fine-tuned checkpoint)::
 
-    /path/to/Code/Dataset/ckpt_dir/internvl_sft_model/
-        033126_robotwin_internvl_8B_full_9_ALL_tasks_D405_v0306/checkpoint-42140
     architectures=[InternVLChatModel], model_type=internvl_chat,
     llm_config.hidden_size=4096, vision_config.hidden_size=1024,
     template=internlm2-chat, force_image_size=448, ps_version=v2,
@@ -26,7 +24,7 @@ Checkpoint used in the paper (verified accessible)::
 
 Conditioning extraction
 -----------------------
-Reproduces the working reference trainer
+Matches the reference trainer
 (``internvl/train/internvla_finetune_action_head_with_distribution_plan_2_robotwin_D405.py``
 and ``internvl/model/internvl_with_action_head/vla_model_head_with_distribution_plan_2.py``)::
 
@@ -70,7 +68,7 @@ def _import_internvl():
     except ImportError as e:  # pragma: no cover - env-dependent
         raise ImportError(
             "Could not import 'internvl.model.internvl_chat'. The InternVL-8B "
-            "modelling code is NOT vendored in this repo and is NOT inside the "
+            "modeling code is NOT vendored in this repo and is NOT inside the "
             "checkpoint dir; put the InternVL repo on PYTHONPATH:\n"
             f"    export PYTHONPATH={INTERNVL_REPO_PATH}:$PYTHONPATH\n"
             "It also needs transformers==4.44 (conda env 'RoboTwin_t44'); the "
@@ -162,7 +160,7 @@ class InternVL8BBackbone(VLMBackbone):
     def build_processor(self) -> Optional[Any]:
         """InternVL has no ``AutoProcessor``; the tokenizer is the processor.
 
-        Image preprocessing (448x448 tile transform, ImageNet normalisation) is
+        Image preprocessing (448x448 tile transform, ImageNet normalization) is
         owned by the data pipeline, not by this backbone — see
         ``build_transform_for_batch_chat`` in the reference trainer.
         """

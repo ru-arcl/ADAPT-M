@@ -373,7 +373,7 @@
         <img src="static/images/appendix_problem_definition_clean.png"
              alt="t-SNE of validation posterior means for three prior choices">
         <figcaption><strong>Figure A1: t-SNE of validation posterior means for three prior choices on
-        five RoboTwin&nbsp;2.0 tasks.</strong> Colors denote task identity. The embedding uses
+        five RoboTwin2.0 tasks.</strong> Colors denote task identity. The embedding uses
         perplexity 30 and random seed 0; it is qualitative and does not establish reuse of shared
         manipulation primitives.</figcaption>
       </figure>
@@ -385,13 +385,13 @@
         distances do not measure action similarity or causal reuse of low-level skills.</p>
       </div>
 
-      <h3 class="subhead" id="app-b5">B.5 RoboTwin&nbsp;2.0 Validation Curves</h3>
+      <h3 class="subhead" id="app-b5">B.5 RoboTwin2.0 Validation Curves</h3>
       <figure>
         <img src="static/images/appendix_validation_curve.png"
              alt="Validation L1 for matched fixed- and adaptive-prior CVAE heads">
         <figcaption><strong>Figure A2: Validation L1 for matched fixed- and adaptive-prior CVAE
         heads.</strong> Both variants use a frozen Qwen3-VL-2B backbone and the same joint 40k-step
-        RoboTwin&nbsp;2.0 schedule. Curves are shown for the five available tasks.</figcaption>
+        RoboTwin2.0 schedule. Curves are shown for the five available tasks.</figcaption>
       </figure>
       <div class="narrow-text">
         <p>The adaptive-prior run has lower validation L1 on the five plotted tasks throughout the
@@ -420,7 +420,7 @@
       <h3 class="subhead" id="app-c1">C.1 Full-Pipeline SFT Configuration</h3>
       <div class="table-wrap">
         <table class="results-table compact">
-          <thead><tr><th>Setting</th><th>LIBERO</th><th>RoboTwin&nbsp;2.0</th></tr></thead>
+          <thead><tr><th>Setting</th><th>LIBERO</th><th>RoboTwin2.0</th></tr></thead>
           <tbody>
             <tr><td>VLM backbone</td><td colspan="2">InternVL2-8B</td></tr>
             <tr><td>VLM adaptation</td><td colspan="2">full fine-tuning</td></tr>
@@ -505,7 +505,7 @@
       by $\gamma^j$.</p>
       <div class="table-wrap">
         <table class="results-table compact">
-          <thead><tr><th>Setting</th><th>LIBERO</th><th>RoboTwin&nbsp;2.0</th></tr></thead>
+          <thead><tr><th>Setting</th><th>LIBERO</th><th>RoboTwin2.0</th></tr></thead>
           <tbody>
             <tr><td>Chunk length $H$</td><td>8</td><td>10</td></tr>
             <tr><td>Action dimension</td><td>7</td><td>14</td></tr>
@@ -573,7 +573,7 @@
     <div class="container narrow">
       <h2 class="section-title">E. Real-Robot Deployment</h2>
       <p>The physical platform pairs two AgileX PiPER arms with a head camera and two wrist cameras,
-      arranged to match the simulated RoboTwin&nbsp;2.0 tabletop. We describe the interface as
+      arranged to match the simulated RoboTwin2.0 tabletop. We describe the interface as
       implemented in the released deployment code. The policy outputs absolute 14-dimensional targets,
       six joint angles in radians and one gripper opening in $[0,1]$ per arm, which the driver
       converts to the arm's native units (0.001&deg; per joint unit; the gripper opening scaled to a

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# ADAPT-M / LIBERO-Spatial repro -- VLM BACKBONE REGISTRY
+# ADAPT-M / LIBERO-Spatial -- VLM BACKBONE REGISTRY
 # ============================================================================
 # Single source of truth mapping a backbone KEY -> everything a launcher needs
 # to run that backbone:
@@ -39,9 +39,8 @@
 # See ../BACKBONES.md for the full contract.
 # ---------------------------------------------------------------------------
 #
-# The LIBERO Table-3 reproduction uses `qwen3vl` (frozen Qwen3-VL-2B-Instruct).
-# `internvl8b` is offered as an ALTERNATIVE backbone; it is NOT needed for the
-# Table-3 numbers.
+# The LIBERO-Spatial launchers use `qwen3vl` (frozen Qwen3-VL-2B-Instruct).
+# `internvl8b` (frozen InternVL2-8B) is offered as an ALTERNATIVE backbone.
 # ============================================================================
 
 # NOTE: this file is a SOURCED LIBRARY, so it deliberately does NOT
@@ -68,7 +67,7 @@ declare -gA BACKBONE_HIDDEN       # registry key -> conditioning width fed to th
 declare -gA BACKBONE_DESC         # registry key -> human-readable description
 
 # ---------------------------------------------------------------------------
-# qwen3vl -- DEFAULT. What every Table-3 row in the paper was trained with.
+# qwen3vl -- DEFAULT. The backbone of the paper's action-head comparison (Table 3).
 # transformers 4.57 (env RoboTwin has flash_attn; libero-clean works with
 # --attn_implementation sdpa). No extra PYTHONPATH: Qwen3VLForConditionalGeneration
 # ships inside transformers.
@@ -81,8 +80,8 @@ BACKBONE_HIDDEN[qwen3vl]="2048"
 BACKBONE_DESC[qwen3vl]="[DEFAULT] Qwen3-VL-2B-Instruct, frozen. transformers 4.57. hidden 2048 -> proj_hidden_state_2048."
 
 # ---------------------------------------------------------------------------
-# internvl8b -- ALTERNATIVE backbone, not required for the Table-3 repro.
-# Legacy InternVL modelling code: needs transformers 4.44 (env RoboTwin_t44) AND
+# internvl8b -- ALTERNATIVE backbone (InternVL2-8B), not needed by the LIBERO-Spatial launchers.
+# Legacy InternVL modeling code: needs transformers 4.44 (env RoboTwin_t44) AND
 # the InternVL repo on PYTHONPATH, because the checkpoint's config `auto_map`
 # points at modeling_internvl_chat.py / configuration_internvl_chat.py which are
 # NOT shipped inside the checkpoint dir -- so trust_remote_code alone cannot load it.
@@ -164,7 +163,7 @@ backbone_flag_supported() {
 # backbone_flags <key> -- echo the train_sft.py flag string for this backbone.
 #   * If --vlm_backbone exists, echo "--vlm_backbone <value>".
 #   * If it does NOT exist and the key is the default qwen3vl, echo nothing
-#     (the historical hard-coded path IS qwen3vl -- behaviour is identical).
+#     (the historical hard-coded path IS qwen3vl -- behavior is identical).
 #   * If it does not exist and a non-default backbone was asked for, fail loudly
 #     instead of silently training the wrong backbone.
 backbone_flags() {
@@ -174,7 +173,7 @@ backbone_flags() {
     return 0
   fi
   if [[ "${key}" == "qwen3vl" ]]; then
-    printf ''    # default backbone == historical behaviour; nothing to pass
+    printf ''    # default backbone == historical behavior; nothing to pass
     return 0
   fi
   {
@@ -218,7 +217,7 @@ backbone_export_pythonpath() {
 # Run directly (`bash configs/backbones.sh`) to print the registry.
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   echo "ADAPT-M VLM backbone registry"
-  echo "default order: ${BACKBONE_ORDER[*]}   (Table-3 repro uses: qwen3vl)"
+  echo "default order: ${BACKBONE_ORDER[*]}   (LIBERO-Spatial launchers use: qwen3vl)"
   echo
   for k in "${BACKBONE_ORDER[@]}"; do
     printf '  %-12s --vlm_backbone %s\n' "${k}" "${BACKBONE_VLM[$k]}"

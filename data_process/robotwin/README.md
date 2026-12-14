@@ -8,10 +8,10 @@ finetuning and (b) **action-head** finetuning. Scripts are numbered in execution
 > plus the shared helpers in `data_process/common/`. The stage scripts under `pipeline/` were
 > not rewritten.
 
-**Nothing in the LIBERO Table-3 reproduction needs this directory.** The two paths use
+**The LIBERO-Spatial launchers do not need this directory.** The two paths use
 different, non-interchangeable normalization files:
 
-| | LIBERO (Table 3) | RoboTwin |
+| | LIBERO-Spatial | RoboTwin2.0 |
 |---|---|---|
 | stats file | `libero_spatial_stats.pkl` | `dataset_stats_all_task.pkl` |
 | dims | `action_mean(7,)`, `qjoint_mean(7,)` | `action_mean(14,)`, `qjoint_mean(14,)` |
@@ -132,7 +132,7 @@ released `dataset_stats_all_task.pkl`: same key set, same shapes, same dtypes.
 arm confidently to the wrong place, and there is **no runtime check** that they match. Whatever
 you train with must be the exact file you deploy with.
 
-**On reproducing the released file exactly:** you generally will not, and that is expected.
+**On matching a previously built stats file exactly:** you generally will not, and that is expected.
 Regenerating from the public 5-task `*_filterd` release and diffing against the shipped file gives
 `max|Δ| ≈ 0.15` on the means/stds, because the shipped file was pooled over the **full 9-task D405
 set** whereas the filtered release keeps only 5 task directories. What matters is
@@ -145,14 +145,13 @@ self-consistency: normalize with statistics computed over the data you actually 
 
 | consumer | eats |
 |---|---|
-| InternVL-8B **VLM** finetune — `training_launchers/train_internvl8b_vlm_task.sh` | `vlm_*.jsonl` |
-| InternVL-8B **action head** finetune — `training_launchers/train_internvl8b_vla_task.sh` | `*_ex_act.pkl` + `action_chunk_files_10/` |
+| InternVL2-8B **VLM** finetune — `training_launchers/train_internvl8b_vlm_task.sh` | `vlm_*.jsonl` |
+| InternVL2-8B **action head** finetune — `training_launchers/train_internvl8b_vla_task.sh` | `*_ex_act.pkl` + `action_chunk_files_10/` |
 | Qwen3-VL + action head (`sft/train_sft.py`, `datasets/dataset_multitask.py`) | `*_ex_act.pkl` + `dataset_stats_all_task.pkl` |
 | Real-robot deployment (`sim2real/`) | `dataset_stats_all_task.pkl` |
 
-> The two `training_launchers/` scripts drive the **InternVL-8B** corpus-building path they were
-> written for. They are included for provenance and are *not* part of the Qwen3-VL reproduction:
-> this drop's `sft/train_sft.py` raises `NotImplementedError` for `--vlm_backbone internvl8b`
+> The two `training_launchers/` scripts drive the **InternVL2-8B** training path. The Qwen3-VL
+> trainer does not use them: `sft/train_sft.py` raises `NotImplementedError` for `--vlm_backbone internvl8b`
 > (its collate builds Qwen `AutoProcessor` batches — see `release/adaptm_libero_repro/BACKBONES.md` §2).
 
 ---

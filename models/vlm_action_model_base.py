@@ -13,7 +13,7 @@ the supported backbones cannot share a process — Qwen3-VL needs
 transformers>=4.57 while the legacy InternVL-8B code needs transformers 4.44.
 
 Backward compatibility:
-  * Default ``vlm_backbone="qwen3vl"`` reproduces today's behaviour exactly.
+  * Default ``vlm_backbone="qwen3vl"`` reproduces today's behavior exactly.
   * ``self.qwen`` and ``self.qwen_hidden_size`` remain valid attributes on every
     wrapper (external code such as ``sft/train_sft.py`` calls
     ``raw.qwen.eval()``), aliasing the new ``self.vlm`` / ``self.vlm_hidden_size``.

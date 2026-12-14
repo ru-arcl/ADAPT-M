@@ -61,7 +61,7 @@ class PPOConfig:
     bc_weight_init: float = 0.5
     # Latent-z integration: feed CVAE prior μ_p as an extra observation to
     # residual/value heads + force base CVAE to z=μ_p (deterministic decoding).
-    # Backwards-compatible: when False, behaviour matches the original PPO agent.
+    # Backwards-compatible: when False, behavior matches the original PPO agent.
     use_latent_z: bool = False
     latent_z_dim: int = 32
 

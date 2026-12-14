@@ -58,7 +58,7 @@ def parse_args():
     p.add_argument("--dino_path", default="/path/to/Code/ckpt_dir/dinov2-small")
     p.add_argument("--attn_implementation", default="flash_attention_2",
                    choices=["flash_attention_2", "sdpa", "eager"],
-                   help="Qwen backbone attention kernel. Default keeps historical behaviour; envs without flash_attn can pass 'sdpa'.")
+                   help="Qwen backbone attention kernel. Default keeps historical behavior; envs without flash_attn can pass 'sdpa'.")
     # ---- VLM backbone selection (models/backbones registry) -------------------
     # Default "qwen3vl" reproduces the historical hard-coded path exactly.
     p.add_argument("--vlm_backbone", default="qwen3vl", choices=["qwen3vl", "internvl8b"],

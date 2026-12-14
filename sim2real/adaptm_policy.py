@@ -9,7 +9,7 @@ Why this file exists instead of `sft/infer.py`:
   `sft/infer.py::load_model` rebuilds the model from a handful of `args.json` keys and
   hard-codes the rest (it never forwards `prior_mode`, `state_cond_no_task`, `use_vq`,
   `z_film`, ...). A checkpoint trained with `--prior_mode state_cond` then gets loaded
-  into a freshly *randomly initialised* transformer prior under `strict=False`, and the
+  into a freshly *randomly initialized* transformer prior under `strict=False`, and the
   policy silently emits garbage — on a real arm that is a collision, not a bad number.
   So here: forward the FULL argument set from `args.json`, and treat any state-dict key
   mismatch as a hard error.
@@ -180,10 +180,10 @@ DERIVED_ARG_KEYS = ("head_type", "dataset", "view_mode", "head_image_size",
 
 # Keys that change the model's structure or a tensor SHAPE. A mismatch on any of these
 # either changes the state-dict key set (caught by the strict check in load_ckpt_into) or
-# silently swaps a submodule for a differently-parameterised one. check_sim2real.py uses
+# silently swaps a submodule for a differently-parameterized one. check_sim2real.py uses
 # these to flag anything present in args.json but not forwarded.
 #
-# NOT listed, because they change behaviour without changing any shape (they are forwarded
+# NOT listed, because they change behavior without changing any shape (they are forwarded
 # regardless): kl_weight, free_bits, cond_dropout_p, no_task_emb, the *_weight losses,
 # diffusion_steps / diffusion_infer_steps / fm_infer_steps, nf_s_bound.
 # NOT listed either, because it is training-only and therefore not forwarded at all:
@@ -479,7 +479,7 @@ class AdaptMPolicy:
         requires_grad=True, so the legitimate misses are the frozen backbones and the
         registered buffers. Anything else — an unexpected key, or a trainable parameter the
         checkpoint has no value for — means the model was rebuilt with a different topology
-        (the classic case: `prior_mode` not forwarded, so a randomly initialised transformer
+        (the classic case: `prior_mode` not forwarded, so a randomly initialized transformer
         prior silently stands in for the trained state-conditional one). That is a hard
         error here, not a warning, because on real hardware it is indistinguishable from a
         working policy until the arm moves.
@@ -512,7 +512,7 @@ class AdaptMPolicy:
             )
         step = payload.get("step", -1)
         print(f"[policy] loaded {len(sd)} trainable tensors from {ckpt_path} (step={step}); "
-              f"{len(missing)} frozen/buffer keys left at their initialised values")
+              f"{len(missing)} frozen/buffer keys left at their initialized values")
         return step
 
     def _log_banner(self):
@@ -567,9 +567,9 @@ class AdaptMPolicy:
                   "in QwenVLNFSFTModel.predict_action")
             print("[policy] nf_noise_sigma is training-only (FlowLoss.forward gates it on "
                   "self.training) and is deliberately not forwarded here")
-            print("[policy] nf_* defaults are the author-confirmed configuration behind the "
-                  "paper's published Normalizing-Flow row; a checkpoint trained with other "
-                  "values must pass them here or the flow is rebuilt with the wrong shapes")
+            print("[policy] nf_* defaults are the paper's normalizing-flow configuration; a "
+                  "checkpoint trained with other values must pass them here or the flow is "
+                  "rebuilt with the wrong shapes")
         if self.clip_action:
             print("[policy] clip_action=1 -> denormalized actions clipped into the training "
                   "envelope [action_min, action_max]; every clipped entry is counted in n_clipped")

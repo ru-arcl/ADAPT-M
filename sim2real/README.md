@@ -1,12 +1,9 @@
 # `sim2real/` — deploying an ADAPT-M policy on a real AgileX Piper
 
-This folder is the real-robot half of the release. `release/adaptm_libero_repro/` reproduces
-the paper's **simulation** numbers; this folder takes a checkpoint produced by
-`sft/train_sft.py` and runs it on hardware.
-
-It is a **clean-room rewrite** of the authors' internal deployment tree. What that means
-concretely is in [§7 What was deliberately left out](#7-what-was-deliberately-left-out) — read
-it before comparing against any internal script.
+This folder is the real-robot half of the release. `release/adaptm_libero_repro/` holds the
+**simulation** launchers; this folder takes a checkpoint produced by `sft/train_sft.py` and
+runs it on hardware. [§7](#7-what-was-deliberately-left-out) lists what it deliberately
+leaves out.
 
 > **Status — what is self-testable here, and what is not.**
 > The unit-conversion layer and the offline config/stats checks carry their own tests and run
@@ -16,10 +13,8 @@ it before comparing against any internal script.
 > server and the frozen backbones on disk, so they are something *you* run in rungs 1–2, not
 > something this folder can assert about your checkpoint.
 > The **hardware** path (`pyrealsense2` + `piper_sdk`) has not been run against a physical arm
-> as part of this release — no Piper was attached to the packaging machine.
-> *TODO: state which of these rungs you ran on the paper's rig, and with which
-> checkpoint.* Until then, treat your first live run as a commissioning run and walk the whole
-> ladder in §4.
+> as part of this release — no PiPER was attached to the packaging machine.
+> Treat your first live run as a commissioning run and walk the whole ladder in §4.
 
 ---
 
@@ -63,7 +58,7 @@ Two processes on two hosts, coupled by one ZMQ REQ/REP socket:
 
 ## 3. Extra dependencies
 
-The reproduction `requirements.txt` does not cover deployment. On top of it:
+The top-level `requirements.txt` does not cover deployment. On top of it:
 
 ```bash
 # GPU host (server)
@@ -102,7 +97,7 @@ python sim2real/check_sim2real.py \
 ```
 This is the check that catches the failure mode that produces a *confidently wrong* robot:
 a checkpoint rebuilt with the wrong latent prior loads under `strict=False` into a randomly
-initialised prior and produces plausible-looking garbage.
+initialized prior and produces plausible-looking garbage.
 
 The **fast** form needs no backbones and no GPU: it reads the checkpoint's key names and tensor
 shapes and compares them against `args.json` — which prior submodule the weights actually
@@ -184,9 +179,8 @@ rather than as a unit bug.
 
 `PIPER_JOINT_LIMITS_RAW` in `robotwin_piper_utils.py` is the mechanical envelope used by the
 clamp. It is rig-specific.
-*TODO: re-derive these limits from the Piper URDF/SDK for the exact arm revision
-used in the paper's experiments, and state the `gripper_max` convention the released data was
-recorded with.*
+Re-derive these limits from the PiPER URDF/SDK for your arm revision, and set
+`--max_gripper` to the convention your training data was recorded with.
 
 ## 6. Safety limiters — all of them are counted, none of them are silent
 
@@ -198,7 +192,7 @@ recorded with.*
 | gripper clipped to `[0, max_gripper]`; `speed` and `gripper_effort` clipped to the SDK's bands | client | always | a `[warn]` line naming the arm and both values, per occurrence |
 
 Every one of these overwrites the policy's output. That is the right trade on hardware, but it
-means a rollout is only honest if the counts are reported alongside it. The three counters are
+means the counts should be reported with every rollout. The three counters are
 in `trajectory.jsonl`, one row per step, flushed every step so an aborted run keeps everything
 up to the abort; the gripper/speed/effort clips have no counter because with a consistent
 `--max_gripper` they are unreachable — if one fires it is a bug and the warning says so.
@@ -209,21 +203,18 @@ without it.
 
 ## 7. What was deliberately left out
 
-The internal deployment tree this folder replaces contained several things that must not ship
-with a paper:
+This folder deliberately does not contain:
 
-* **Human overrides of the policy's output.** A keyboard watcher that latched the gripper
-  closed for the rest of the episode (`c` key), and a `--manual-step` mode that asked a human
-  to press Enter before every single action. A rollout recorded with either of those is not an
-  autonomous rollout. Neither exists here, and there is no keyboard listener at all — stop a
-  run with `MAX_STEPS` or Ctrl-C, both of which are recorded in the trajectory log so an
-  aborted run is distinguishable from a completed one.
-* **Silent fallbacks.** A zeroed task embedding when the instruction was not found, and an
-  image-preprocessing stub that passed frames through untiled when an import failed. Both let
-  a badly-conditioned policy keep serving actions. Here they are hard errors.
-* **Zero-padding an unselected arm**, which commanded the idle arm to the all-zero pose — a
-  real, and usually violent, motion. With `ARMS=left` the right arm is simply never commanded.
-* **Hard-coded lab paths, IPs, camera serials and CAN names.** Everything is a parameter.
+* **Human overrides of the policy's output**, such as a key that latches the gripper or a
+  per-action confirmation prompt. A rollout recorded with either is not autonomous. There is
+  no keyboard listener at all — stop a run with `MAX_STEPS` or Ctrl-C, both of which are
+  recorded in the trajectory log so an aborted run is distinguishable from a completed one.
+* **Silent fallbacks**, such as a zeroed task embedding for an unknown instruction or
+  untiled frames when an import fails. Both would let a badly conditioned policy keep serving
+  actions; here they are hard errors.
+* **Zero-padding an unselected arm**, which would command the idle arm to the all-zero
+  pose — a real, and usually violent, motion. With `ARMS=left` the right arm is simply never commanded.
+* **Hard-coded paths, IPs, camera serials and CAN names.** Everything is a parameter.
 
 ## 8. Known gaps
 
@@ -234,6 +225,6 @@ These cannot be closed by code; they need a physical calibration on your rig.
 | **camera extrinsics / FOV** | the policy was trained from one specific mounting height and angle. A different viewpoint is the single most common cause of a sim2real failure that looks like "the method does not transfer". |
 | **camera order** | positional and unverifiable at runtime. The server logs the order it consumed; pin `CAMERA_SERIALS` to match it. |
 | **visual domain gap** | sim renders vs. RealSense images. |
-| **joint sign / order** | this code assumes RoboTwin `joint_1..6` maps 1:1 onto Piper `joint_1..6` with no sign flips. *TODO: verify per joint on the physical arm.* |
+| **joint sign / order** | this code assumes RoboTwin `joint_1..6` maps 1:1 onto PiPER `joint_1..6` with no sign flips. Verify it per joint on your arm. |
 | **gripper calibration** | see §5. |
-| **control rate** | the training data was recorded at a fixed sim cadence; the real cadence is set by `CHUNK_HORIZON` / `HZ` / round-trip latency. *TODO: record the training cadence in Hz.* |
+| **control rate** | the training data was recorded at a fixed sim cadence; the real cadence is set by `CHUNK_HORIZON` / `HZ` / round-trip latency. Match it to the simulator's control cadence. |

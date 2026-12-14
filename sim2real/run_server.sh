@@ -183,7 +183,7 @@ fi
 
 # adaptm_policy.py defaults args_path to <ckpt dir>/args.json and needs the FULL
 # training arg set to rebuild the head (a missing/wrong prior_mode loads into a
-# randomly initialised prior under strict=False and produces silent garbage).
+# randomly initialized prior under strict=False and produces silent garbage).
 ARGS_JSON="${ARGS_JSON:-$(dirname "${CKPT}")/args.json}"
 [[ -f "${ARGS_JSON}" ]] || die \
   "missing ${ARGS_JSON} -- sim2real/adaptm_policy.py rebuilds the model from the

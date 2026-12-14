@@ -51,7 +51,7 @@ class DiffLoss(nn.Module):
         # diffusion loss sampling
         # ``clip_denoised``: when True, clip the predicted x_0 to [-1, 1] at every
         # reverse step. Required when the target lives in [-1, 1] (e.g. a
-        # LinearNormalizer-normalised action chunk) — otherwise an undertrained
+        # LinearNormalizer-normalized action chunk) — otherwise an undertrained
         # model accumulates errors over the 100-step DDIM chain and produces
         # action-space outputs that explode by orders of magnitude.
         if not cfg == 1.0:

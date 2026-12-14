@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # ============================================================================
-# ADAPT-M / LIBERO-Spatial repro -- ACTION-HEAD REGISTRY
+# ADAPT-M / LIBERO-Spatial -- ACTION-HEAD REGISTRY
 # ============================================================================
 # Single source of truth mapping a head KEY -> the exact `sft.train_sft` flags
 # that select that action head. Everything else (backbone, data, schedule,
 # batch size, lr, seed) is held identical by train/sft_one_head.sh, so this
-# file is the ONLY thing that differs between Table 3 rows.
+# file is the ONLY thing that differs between the compared heads.
 #
 # HOW TO USE
 #   source configs/heads.sh
 #   head_flags cvae_task_prior     # -> prints the train_sft.py flag string
 #   head_spec  cvae_task_prior     # -> prints "<head_type> <use_task_prior> <prior_mode>"
 #                                  #    (this is what eval/eval_one_head.sh consumes)
-#   head_keys                      # -> prints the default (Table 3) key order
+#   head_keys                      # -> prints the default key order
 #   head_keys_all                  # -> prints every registered key, incl. extras
 #   head_exists diffusion && ...   # -> 0/1 exit status
 #   head_desc  diffusion           # -> human-readable description
@@ -20,7 +20,7 @@
 # HOW TO ADD / REMOVE A HEAD  (one-line edit, by design)
 #   Add:    one `HEAD_FLAGS[my_key]="--head_type ... "` line below.
 #   Remove: delete (or comment out) that one line.
-#   Order in Table 3 is controlled by HEAD_ORDER (also one line).
+#   The default order is controlled by HEAD_ORDER (also one line).
 #
 # Only flags that already exist in sft/train_sft.py may be used here. Verified
 # against sft/train_sft.py argparse (2026-07):
@@ -34,16 +34,15 @@
 #   --nf_s_bound (2.0), --nf_noise_sigma (0.02), --nf_learned_base_scale {0,1}
 # ============================================================================
 #
-# TABLE 3 = SIX action heads. The three CVAE rows are exactly the three prior
-# designs drawn in Fig. 1 of the paper:
+# SIX action heads (the paper's action-head comparison, Table 3). The three CVAE
+# heads are the three prior designs drawn in Fig. 1 of the paper:
 #
-#   Fig.1 panel 1  fixed N(0,I) prior              -> cvae_no_prior       (ACT-style)
-#   Fig.1 panel 2  per-task prior p(z|task)        -> cvae_task_prior
-#   Fig.1 panel 3  adaptive prior p(z|o)           -> cvae_adaptive_prior (ADAPT-M)
+#   Fig.1a  fixed N(0,I) prior                     -> cvae_no_prior       (ACT-style)
+#   Fig.1b  per-task prior p(z|task)               -> cvae_task_prior
+#   Fig.1c  observation-conditioned prior p(z|o)   -> cvae_adaptive_prior (ADAPT-M)
 #
-# plus diffusion, flow matching, and normalizing flow. All six rows are runnable
-# from this file; see the normalizing_flow entry for what is and is not pinned
-# down about that row's hyper-parameters.
+# plus diffusion, flow matching, and normalizing flow. All six heads are runnable
+# from this file; see the normalizing_flow entry for its hyper-parameters.
 # ============================================================================
 
 # NOTE: this file is a SOURCED LIBRARY, so it deliberately does NOT `set -euo pipefail`
@@ -70,35 +69,35 @@ declare -gA HEAD_FLAGS
 declare -gA HEAD_DESC
 
 # ---------------------------------------------------------------------------
-# TABLE 3 HEADS (code-verified: these flags exist in sft/train_sft.py today)
+# THE SIX COMPARED HEADS (these flags exist in sft/train_sft.py)
 # ---------------------------------------------------------------------------
 
-# Row 1 -- CVAE with a FIXED N(0,I) latent prior (ACT-style, no prior network).
+# CVAE with a FIXED N(0,I) latent prior (ACT-style, no prior network).
 HEAD_FLAGS[cvae_no_prior]="--head_type cvae --use_task_prior 0"
-HEAD_DESC[cvae_no_prior]="CVAE head, fixed N(0,I) latent prior (ACT-style; Fig.1 panel 1)"
+HEAD_DESC[cvae_no_prior]="CVAE head, fixed N(0,I) latent prior (ACT-style; Fig.1a)"
 
-# Row 2 -- CVAE with a per-TASK prior. `--prior_mode transformer` runs a small
+# CVAE with a per-TASK prior. `--prior_mode transformer` runs a small
 # encoder over [cls, task_emb] ONLY, so mu_p / sigma_p are constant within a
 # task: the prior is conditioned on the task name/embedding, not on the
 # observation.
 HEAD_FLAGS[cvae_task_prior]="--head_type cvae --use_task_prior 1 --prior_mode transformer"
-HEAD_DESC[cvae_task_prior]="CVAE head + per-task prior p(z|task) over [cls,task_emb]; mu_p/sigma_p constant within a task (Fig.1 panel 2)"
+HEAD_DESC[cvae_task_prior]="CVAE head + per-task prior p(z|task) over [cls,task_emb]; mu_p/sigma_p constant within a task (Fig.1b)"
 
-# Row 3 -- ADAPT-M's own adaptive, OBSERVATION-conditioned prior p(z|o).
+# ADAPT-M's own adaptive, OBSERVATION-conditioned prior p(z|o).
 # `--prior_mode state_cond` builds an MLP over (vlm_z, qpos, task_emb);
 # `--state_cond_no_task 1` drops task_emb from that input, leaving p(z|o).
 HEAD_FLAGS[cvae_adaptive_prior]="--head_type cvae --use_task_prior 1 --prior_mode state_cond --state_cond_no_task 1"
-HEAD_DESC[cvae_adaptive_prior]="CVAE head + ADAPT-M adaptive observation-conditioned prior p(z|o) (Fig.1 panel 3)"
+HEAD_DESC[cvae_adaptive_prior]="CVAE head + ADAPT-M adaptive observation-conditioned prior p(z|o) (Fig.1c)"
 
-# Row 4 -- DDPM action head.
+# DDPM action head.
 HEAD_FLAGS[diffusion]="--head_type diffusion --diffusion_steps 100 --diffusion_infer_steps 20"
 HEAD_DESC[diffusion]="DDPM action head (100 train noise steps, 20 inference steps)"
 
-# Row 5 -- flow-matching action head.
+# flow-matching action head.
 HEAD_FLAGS[flowmatch]="--head_type flowmatch --fm_infer_steps 10"
 HEAD_DESC[flowmatch]="Flow-matching action head (10 Euler ODE inference steps)"
 
-# Row 6 -- normalizing-flow action head (models/heads/flowloss.py, wired into
+# normalizing-flow action head (models/heads/flowloss.py, wired into
 # sft/train_sft.py as --head_type nf via models/qwenvl_nf_model.py). Trained by
 # exact NLL, so it has no denoising/ODE step budget to tune at inference.
 # Nothing beyond --head_type is pinned on purpose: the trainer's own defaults
@@ -106,16 +105,12 @@ HEAD_DESC[flowmatch]="Flow-matching action head (10 Euler ODE inference steps)"
 # s_bound 2.0, noise_sigma 0.02, learned_base_scale 0) then apply, and
 # sft/eval_libero_spatial.py's nf_* defaults are the same values, so eval
 # rebuilds the trained parameter shapes without any extra plumbing.
-# Author-confirmed: these defaults are the configuration behind the paper's
-# Table 3 row 6 (49.4 overall SR), re-run independently on separate hardware.
-# This drop's own NF run was a 50-step smoke test (LIBERO-Spatial task 0:
-# NLL 57.88 -> 41.15, val_l1 1.3741) plus a 2-episode closed-loop eval, so it
-# verifies the machinery, not the number.
+# These defaults are the paper's normalizing-flow configuration.
 HEAD_FLAGS[normalizing_flow]="--head_type nf"
-HEAD_DESC[normalizing_flow]="Normalizing-flow action head, exact-NLL AdaLN affine coupling (train_sft.py nf_* defaults = the author-confirmed published configuration)"
+HEAD_DESC[normalizing_flow]="Normalizing-flow action head, exact-NLL AdaLN affine coupling (train_sft.py nf_* defaults)"
 
 # ---------------------------------------------------------------------------
-# OPTIONAL / EXTRA head variants -- NOT part of the published Table 3, but
+# OPTIONAL / EXTRA head variants -- NOT part of the paper's comparison, but
 # fully selectable with existing train_sft.py flags. Add the key to HEAD_ORDER
 # (or pass HEADS="..." to sft_all_heads.sh) if you want them trained.
 # ---------------------------------------------------------------------------
@@ -131,7 +126,7 @@ HEAD_DESC[cvae_mog]="[OPTIONAL] CVAE + mixture-of-Gaussians per-task prior (K=4)
 # ---------------------------------------------------------------------------
 
 # Deterministic iteration order for sft_all_heads.sh / results tables: the SIX
-# Table-3 rows, in Table-3 row order. Keys listed here MUST exist in
+# compared heads. Keys listed here MUST exist in
 # HEAD_FLAGS. One-line edit to reorder/extend.
 HEAD_ORDER=(cvae_no_prior cvae_task_prior cvae_adaptive_prior diffusion flowmatch normalizing_flow)
 
@@ -238,7 +233,7 @@ head_spec() {
 # Run directly (`bash configs/heads.sh`) to print the registry.
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   echo "ADAPT-M LIBERO-Spatial action-head registry"
-  echo "default order (Table 3 rows 1-6): ${HEAD_ORDER[*]}"
+  echo "default order: ${HEAD_ORDER[*]}"
   echo
   while read -r k; do
     printf '  %-21s %s\n' "${k}" "${HEAD_FLAGS[$k]}"
@@ -247,6 +242,5 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   done < <(head_keys_all)
   echo
   echo "  aliases: ${!HEAD_ALIASES[*]}"
-  echo "  normalizing_flow (Table 3 row 6) -- implemented (models/heads/flowloss.py); these"
-  echo "  flags are the author-confirmed published configuration (see the comment above)."
+  echo "  normalizing_flow -- models/heads/flowloss.py; uses the train_sft.py nf_* defaults."
 fi

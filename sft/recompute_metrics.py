@@ -106,7 +106,7 @@ def main():
     # The dumped metrics are the CVAE posterior/prior (get_last_posterior,
     # compute_prior_for_tasks) -- neither exists on the diffusion / flowmatch / nf wrappers,
     # and this script builds only QwenVLActSFTModel, so a non-CVAE run would load under
-    # strict=False into a randomly initialised head.
+    # strict=False into a randomly initialized head.
     # TODO: define what "metrics" mean for the latent-free heads, then dispatch.
     head_type = str(ta.get("head_type", "cvae"))
     if head_type != "cvae":

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# ADAPT-M / LIBERO-Spatial reproduction -- RFT sweep over tasks
+# ADAPT-M / LIBERO-Spatial -- RFT sweep over tasks
 # Runs run_rft_one_task.sh sequentially for each LIBERO-Spatial task id,
 # each into its own ROLLOUT_ROOT subdirectory. No SLURM.
 #

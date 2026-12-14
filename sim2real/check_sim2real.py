@@ -11,7 +11,7 @@ What it answers:
   3. is every shape/topology-critical args.json key forwarded into the model constructor by
      adaptm_policy.py -- or at least demonstrably read by it  (the check that catches the
      `prior_mode` class of bug: a key that is silently dropped rebuilds the ckpt into a
-     randomly-initialised submodule under strict=False and the policy emits confident garbage)
+     randomly-initialized submodule under strict=False and the policy emits confident garbage)
   4. is the checkpoint's trainable_state consistent with args.json (submodule signature and
      tensor shapes), and -- optionally -- does AdaptMPolicy load it without key errors
   5. does the norm-stats pickle carry the keys/shapes the deployment will index into
@@ -251,7 +251,7 @@ DEPLOY_SUPPLIED_KEYS = frozenset({
     "attn_implementation",
 })
 
-# Loss weights, optimiser, IO and logging knobs: they leave no trace in a loaded checkpoint
+# Loss weights, optimizer, IO and logging knobs: they leave no trace in a loaded checkpoint
 # (init-std keys are overwritten by the ckpt, loss weights are only used by the trainer).
 # nf_noise_sigma belongs here rather than in BEHAVIOR_KEYS: models/heads/flowloss.py's
 # FlowLoss.forward adds the noise only under `if self.training`, and the deployment runs the
@@ -587,14 +587,14 @@ def section_3_forwarding(rep, train_args, args_path):
         else:
             rep.fail(f"{key:<22s} SHAPE/TOPOLOGY-CRITICAL and ACTIVE (= {train_args[key]!r}) but "
                      f"adaptm_policy.py never uses it -- {why}. The checkpoint would load into a "
-                     f"differently-shaped or randomly-initialised submodule under strict=False.")
+                     f"differently-shaped or randomly-initialized submodule under strict=False.")
 
     for key, (why, neutral, gate, want_chan) in behavior.items():
         if key not in train_args:
             continue
         got_chan = channel_of(key)
         if got_chan == KWARG:
-            rep.ok(f"{key:<22s} forwarded to the model constructor (behaviour: {why})")
+            rep.ok(f"{key:<22s} forwarded to the model constructor (behavior: {why})")
         elif got_chan == DERIVED and want_chan == DERIVED:
             rep.ok(f"{key:<22s} read by adaptm_policy.py, not a constructor kwarg by design ({why})")
         elif not gate(train_args):

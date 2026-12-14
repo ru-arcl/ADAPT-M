@@ -7,7 +7,7 @@
         content="ADAPT-M: Adaptive Observation-Conditioned Priors for Multi-Task Robotic Manipulation (AAAI 2027).">
   <meta property="og:title" content="ADAPT-M (AAAI 2027)">
   <meta property="og:description"
-        content="A CVAE action head with an observation-conditioned prior for single-pass VLA action generation, residual RL refinement, and zero-shot sim-to-real transfer.">
+        content="A CVAE action head with an observation-conditioned prior for single-pass VLA action generation, residual RL refinement, and sim-to-real transfer without real-robot fine-tuning.">
   <meta property="og:image" content="static/images/pipeline.png">
   <meta name="twitter:card" content="summary_large_image">
   <title>ADAPT-M: Adaptive Observation-Conditioned Priors for Multi-Task Robotic Manipulation</title>
@@ -90,7 +90,7 @@
         <figcaption>
           <strong>ADAPT-M overview video.</strong>
           Motivation, the adaptive-prior CVAE action head, chunk-level residual refinement, and
-          rollouts on LIBERO, RoboTwin&nbsp;2.0 and the physical dual-arm platform.
+          rollouts on LIBERO, RoboTwin2.0 and the physical dual-arm platform.
         </figcaption>
       </figure>
     </div>
@@ -103,20 +103,21 @@
       <p class="abstract">
         Conditional variational autoencoder (CVAE) action heads enable single-pass continuous action
         generation, but have largely been replaced in recent vision&ndash;language&ndash;action (VLA)
-        systems by diffusion, flow-matching, or discrete-token heads. We trace this to the fixed
-        observation-independent prior used at deployment, which creates a train&ndash;inference
-        mismatch between the action-conditioned posterior and the inference-time latent. We propose
-        <strong>ADAPT-M</strong>, a CVAE action head whose observation-conditioned prior, which we call
-        the <strong>adaptive prior</strong>, predicts informative latent statistics from deployable
-        observations. For a fixed posterior, the expected posterior&ndash;prior Kullback&ndash;Leibler
-        (KL) divergence splits into an irreducible conditional-information term and a reducible
-        prior-approximation term, and any adaptive prior family containing the fixed prior attains a KL
-        no larger than it. Changing only the prior, ADAPT-M improves average supervised fine-tuning
-        (SFT) success from 94.8% to 97.5% on LIBERO and from 58.3% to 65.8% on RoboTwin2.0. Residual
-        refinement over the frozen policy reaches 98.6% and 79.5% while cutting steps to success by
-        16.2%, and transfers to a physical dual-arm platform without real-robot fine-tuning. Under a
-        matched budget, it also outperforms diffusion, flow-matching, and normalizing-flow heads,
-        positioning adaptive-prior CVAEs as competitive and extensible VLA action heads.
+        systems by diffusion, flow-matching, or discrete-token heads. ACT-style CVAE heads deploy a
+        fixed, observation-independent latent prior. We propose <strong>ADAPT-M</strong>, a CVAE
+        action head whose observation-conditioned prior, which we call the <strong>adaptive
+        prior</strong>, predicts latent statistics from deployable observations. For a fixed posterior
+        and decoder, the expected posterior&ndash;prior Kullback&ndash;Leibler (KL) divergence splits
+        into an irreducible conditional-information term and a reducible prior-approximation term, and
+        any adaptive prior family containing the fixed prior attains a KL no larger than it; this does
+        not by itself guarantee gains after joint training. With the backbone, decoder, data, and
+        schedule matched, changing only the prior improves average supervised fine-tuning (SFT) success
+        from 94.8% to 97.5% on LIBERO and from 58.3% to 65.8% on RoboTwin2.0, before any reinforcement
+        learning. As a complementary post-training stage, residual refinement over the frozen
+        adaptive-prior policy reaches 98.6% and 79.5% while cutting steps to success by 16.2%, and
+        transfers to a physical dual-arm platform without real-robot fine-tuning. Under a matched
+        budget, it also outperforms diffusion, flow-matching, and normalizing-flow heads, positioning
+        adaptive-prior CVAEs as competitive and extensible VLA action heads.
       </p>
     </div>
   </section>
@@ -127,16 +128,16 @@
       <h2 class="section-title">Highlights</h2>
       <div class="stats">
         <div class="stat"><span class="num">97.5%</span><span class="lbl">LIBERO SFT average<br>(94.8% with the fixed prior)</span></div>
-        <div class="stat"><span class="num">79.5%</span><span class="lbl">RoboTwin&nbsp;2.0 after residual RFT<br>(65.8% SFT, 58.3% fixed prior)</span></div>
+        <div class="stat"><span class="num">79.5%</span><span class="lbl">RoboTwin2.0 after residual RFT<br>(65.8% SFT, 58.3% fixed prior)</span></div>
         <div class="stat"><span class="num">&minus;16.2%</span><span class="lbl">steps to success on LIBERO<br>after residual RFT</span></div>
-        <div class="stat"><span class="num">37/60</span><span class="lbl">real-robot successes, zero-shot<br>from simulation</span></div>
+        <div class="stat"><span class="num">37/60</span><span class="lbl">real-robot successes without<br>real-robot fine-tuning</span></div>
       </div>
       <div class="cards" style="margin-top: 28px;">
         <div class="card">
-          <h3>The fixed prior is the bottleneck</h3>
-          <p>We identify the fixed, observation-independent prior as a bottleneck for CVAE-based
-          multi-task VLA policies: the decoder is trained on posterior latents but deployed on a
-          latent that cannot respond to the observation.</p>
+          <h3>The fixed prior as a design choice</h3>
+          <p>We study the fixed, observation-independent prior as a design choice of CVAE-based
+          multi-task VLA policies and show, in matched comparisons, that replacing it improves
+          supervised success in our full pipeline.</p>
         </div>
         <div class="card">
           <h3>Adaptive-prior CVAE head</h3>
@@ -160,11 +161,14 @@
       <figure class="soft">
         <img src="static/images/latent_priors.png" alt="Latent posteriors under three CVAE prior choices">
         <figcaption>
-          Latent posteriors under three CVAE prior choices (t-SNE of validation posterior means, colored
-          by RoboTwin&nbsp;2.0 task). <strong>(a)</strong> The fixed isotropic prior contracts
-          heterogeneous modes toward a common reference. <strong>(b)</strong> A task-indexed prior
-          separates tasks rigidly and cannot vary within a task. <strong>(c)</strong> The
-          observation-conditioned prior of ADAPT-M is organized yet retains overlap.
+          <strong>Latent posteriors under three CVAE prior choices.</strong> Each panel t-SNE-embeds
+          validation posterior means from the corresponding SFT run, colored by RoboTwin2.0 task. The
+          fixed isotropic prior <strong>(a)</strong> shows substantial cross-task overlap, the
+          task-indexed prior <strong>(b)</strong> forms more separated task regions, and the
+          observation-conditioned prior of ADAPT-M <strong>(c)</strong> is organized yet retains
+          overlap. The runs are embedded separately, so the panels are qualitative: they do not measure
+          latent contraction, action-mode collapse, or how well a prior matches the aggregated
+          posterior.
         </figcaption>
       </figure>
     </div>
@@ -176,12 +180,15 @@
       <figure>
         <img src="static/images/pipeline.png" alt="ADAPT-M pipeline">
         <figcaption>
-          The VLM is pretrained on large-scale robot and egocentric data, adapted to the expert
-          demonstrations, and then frozen; the hidden state of its <code>&lt;ACT&gt;</code> token
-          conditions the action head. SFT trains the posterior against the observation-conditioned
-          prior, and the decoder maps one latent to one action chunk, so inference needs only a single
-          prior sample. RFT freezes that policy and learns a bounded residual on the base chunk
-          (offline initialization, then mixed offline&ndash;online replay).
+          <strong>ADAPT-M pipeline.</strong> The VLM is pretrained on large-scale data, adapted to the
+          specific demonstrations, and then frozen, supplying the conditioning <i>o<sub>t</sub></i>.
+          SFT trains the posterior against the observation-conditioned prior, and the decoder maps one
+          latent to one chunk in a single pass, so inference needs only a prior sample. RFT freezes that
+          policy and learns a bounded residual on the base chunk. Lowercase <i>h<sub>t</sub></i> is the
+          VLM hidden state and uppercase <i>H</i> the chunk length; the conditioning
+          <i>o<sub>t</sub></i> = (<i>h<sub>t</sub></i>, <i>o<sub>t</sub><sup>v</sup></i>,
+          <i>o<sub>t</sub><sup>p</sup></i>), including <i>h<sub>t</sub></i>, enters both the prior and
+          the decoder.
         </figcaption>
       </figure>
     </div>
@@ -231,7 +238,7 @@
         </figure>
       </div>
 
-      <h3 class="subhead">RoboTwin&nbsp;2.0: bimanual, contact-rich tasks (success %, 100 seeds per task)</h3>
+      <h3 class="subhead">RoboTwin2.0: bimanual, contact-rich tasks (success %, 100 seeds per task)</h3>
       <div class="table-wrap">
         <table class="results-table">
           <thead><tr><th>Method</th><th>BBH</th><th>HMic</th><th>STB</th><th>PEC</th><th>PPS</th><th>MCP</th><th>Avg.</th></tr></thead>
@@ -257,12 +264,12 @@
             <tr><td>Diffusion</td><td>0.530</td><td>47.0</td></tr>
             <tr><td>Flow matching</td><td>0.481</td><td>54.0</td></tr>
             <tr><td>Normalizing flow</td><td>0.524</td><td>49.4</td></tr>
-            <tr class="sep"><td>CVAE, per-task prior</td><td>0.150</td><td>78.6</td></tr>
-            <tr><td>CVAE, fixed prior</td><td>0.126</td><td>82.4</td></tr>
-            <tr class="ours"><td>CVAE, observation-conditioned prior (ADAPT-M)</td><td>0.118</td><td>86.8</td></tr>
+            <tr class="sep"><td>Per-task prior</td><td>0.150</td><td>78.6</td></tr>
+            <tr><td>Fixed prior</td><td>0.126</td><td>82.4</td></tr>
+            <tr class="ours"><td>Observation-conditioned prior (ADAPT-M)</td><td>0.118</td><td>86.8</td></tr>
           </tbody>
           <caption>All heads read the same frozen representation with the same trunk width, depth and
-          chunk horizon. This is the experiment the released code reproduces.</caption>
+          chunk horizon.</caption>
         </table>
       </div>
     </div>
@@ -271,8 +278,8 @@
   <!-- ===== Real robot ===== -->
   <section class="section alt" id="real-robot">
     <div class="container">
-      <h2 class="section-title">Zero-Shot Sim-to-Real Transfer</h2>
-      <p class="center-note">Policies trained in RoboTwin&nbsp;2.0 run on a physical platform with two
+      <h2 class="section-title">Sim-to-Real Transfer</h2>
+      <p class="center-note">Policies trained in RoboTwin2.0 run on a physical platform with two
       AgileX PiPER arms and three RealSense D435 cameras, without real-robot fine-tuning.</p>
       <figure>
         <video class="hero-video" controls autoplay muted loop playsinline preload="metadata"
@@ -281,7 +288,7 @@
         </video>
         <figcaption>
           <strong>Simulation (top) and real robot (bottom) for the six transferred tasks.</strong>
-          Top row: each task in RoboTwin&nbsp;2.0 with domain randomization, replayed from the official
+          Top row: each task in RoboTwin2.0 with domain randomization, replayed from the official
           expert data for reference. Bottom row: real-robot rollouts of the transferred policy. The sim
           clips are retimed to line up with the real ones; Place Phone Stand plays at 2&times;.
         </figcaption>
@@ -315,12 +322,12 @@
       <h2 class="section-title">Code</h2>
       <p class="abstract">
         The <a href="https://github.com/ru-arcl/ADAPT-M">GitHub repository</a> contains the frozen-VLM
-        backbones (Qwen3-VL-2B and InternVL-8B interfaces), the CVAE / diffusion / flow-matching /
+        backbones (Qwen3-VL-2B and InternVL2-8B interfaces), the CVAE / diffusion / flow-matching /
         normalizing-flow action heads, supervised training and LIBERO evaluation, the residual SAC and
-        PPO refinement loops, the LIBERO and RoboTwin data-processing pipelines, and the
+        PPO refinement loops, the LIBERO and RoboTwin2.0 data-processing pipelines, and the
         <code>sim2real/</code> action server and client for the AgileX PiPER. The
-        <code>release/adaptm_libero_repro/</code> launchers reproduce the LIBERO-Spatial action-head
-        ablation; see the README for the environment recipe and current status of each component.
+        <code>release/adaptm_libero_repro/</code> launchers run the LIBERO-Spatial action-head
+        comparison. The README explains how to install and run each component.
       </p>
     </div>
   </section>

@@ -1,4 +1,4 @@
-"""VLM (frozen) + conditional Normalizing-Flow action head — Table-3 row 6.
+"""VLM (frozen) + conditional normalizing-flow action head.
 
 Structurally identical to QwenVLFlowMatchSFTModel and QwenVLDiffusionSFTModel: same
 frozen backbone, same DINOv2 image features, same conditioning vector, same per-dim
@@ -10,21 +10,15 @@ action rescaling. The only thing that changes is the head:
 
 FlowLoss is a stack of AdaLN-conditioned affine coupling layers with fixed random
 orthogonal (Glow-style) mixing between them, so sampling is a SINGLE inverse pass --
-there is no iteration count and no `--*_infer_steps` knob. That is the point of the
-row: it is the one head in Table 3 whose sampling cost does not scale with a step
-budget.
+there is no iteration count and no `--*_infer_steps` knob: its sampling cost does not
+scale with a step budget.
 
 The head keeps the DiffLoss public API (`forward(target, z, mask)` -> scalar loss,
 `sample(z, temperature, cfg)` -> (B, target_channels)), which is why it drops into
 the same slot with no other change.
 
-Source: the head implementation is the authors' own `heads/flowloss.py` +
-`heads/flow_layers.py` + `heads/spline_coupling.py`, vendored here exactly as
-`diffloss.py` and `flowmatchloss.py` already were.
-Author-confirmed: this head, at the defaults wired below, is what produced the
-paper's Normalizing-Flow row; it was re-run independently on separate hardware.
-Note that this drop's own NF run was a 50-step smoke test, so nothing here is by
-itself a reproduction of that number.
+The head implementation lives in `heads/flowloss.py` + `heads/flow_layers.py` +
+`heads/spline_coupling.py`. The defaults wired below are the paper's configuration.
 """
 
 from typing import Optional
@@ -175,8 +169,8 @@ class QwenVLNFSFTModel(VLMActionModelBase):
         loss_dict = {
             "loss": nf_loss,
             "l1": l1_log,
-            # The NF row has no KL term; reported as 0 so the training log schema is
-            # identical across all Table-3 heads.
+            # The NF head has no KL term; logged as 0 so the training log schema is
+            # identical across all heads.
             "kl": torch.zeros((), device=nf_loss.device),
             "loss_main": nf_loss.detach(),
         }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# ADAPT-M / LIBERO-Spatial reproduction -- RFT (reinforcement fine-tuning)
+# ADAPT-M / LIBERO-Spatial -- RFT (reinforcement fine-tuning)
 # Run ONE LIBERO-Spatial task with ONE algorithm (SAC or PPO), WITHOUT SLURM.
 #
 # Architecture (2 local GPUs, 2 processes, file-system coupled):

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # =============================================================================
-# ADAPT-M / LIBERO-Spatial reproduction -- END-TO-END SMOKE TEST
+# ADAPT-M / LIBERO-Spatial -- END-TO-END SMOKE TEST
 # =============================================================================
-# Run this FIRST, before launching any real reproduction job. It exercises the
+# Run this FIRST, before launching any full training job. It exercises the
 # whole pipeline at toy scale (minutes, not days) so that a broken path, a
 # missing dataset, a wrong conda env or a missing flash-attn shows up in ~10
 # minutes instead of 12 hours into a 40k-step run.
@@ -36,14 +36,14 @@
 # ENVIRONMENT VARIABLES (all optional except DATA_ROOT)
 # -----------------------------------------------------------------------------
 #   DATA_ROOT     dir holding <task_name>_demo.hdf5 for LIBERO-Spatial   [required]
-#   STATS_PATH    normalisation stats pkl        [default $DATA_ROOT/libero_spatial_stats.pkl]
+#   STATS_PATH    normalization stats pkl        [default $DATA_ROOT/libero_spatial_stats.pkl]
 #   QWEN_PATH     frozen Qwen3-VL-2B-Instruct    [default: repo default]
 #   DINO_PATH     frozen dinov2-small            [default: repo default]
 #   SMOKE_OUT     scratch dir for ckpt/logs/rollouts  [default ${TMPDIR:-/tmp}/adaptm_libero_smoke]
 #   SMOKE_STEPS   comma list of steps to run, e.g. "1,2" or "4"  [default 1,2,3,4]
 #   SMOKE_SKIP_RFT=1   shorthand for dropping step 4
 #   SMOKE_HEAD    registry key from ../configs/heads.sh used for steps 2-4
-#                 [default cvae_no_prior -- the cheapest valid Table-3 row].
+#                 [default cvae_no_prior -- the cheapest valid head].
 #                 Any registered key works, e.g. SMOKE_HEAD=normalizing_flow.
 #                 Step 4 (RFT) is SKIPPED for non-CVAE heads: the residual RL
 #                 agents only build a CVAE base (see rft/README.md).
@@ -219,7 +219,7 @@ if want_step 2; then
   _t0=$(date +%s); LOG="${LOG_DIR}/02_sft.log"
   info "log -> ${LOG}   ckpt dir -> ${SFT_DIR}"
   # Reuses the real training launcher; only the sizing knobs are shrunk.
-  # HEAD=cvae_no_prior == the Table-3 "CVAE no prior" row, cheapest valid config.
+  # HEAD=cvae_no_prior == the fixed-prior CVAE head, cheapest valid config.
   # NOTE: sft_one_head.sh takes HEAD (registry key) + OUT_DIR, not HEAD_TYPE/OUTPUT_DIR.
   HEAD="${SMOKE_HEAD}" \
   DATA_ROOT="${DATA_ROOT}" STATS_PATH="${STATS_PATH}" \
@@ -314,7 +314,7 @@ elif want_step 4; then
     || fail "4 RFT" "${LOG}" "actor wrote no rollout shards under ${ROLLOUT_DIR} -- LIBERO env or actor failed to start"
   grep -qiE "update|critic_loss|actor_loss|step " "${LOG}" \
     || fail "4 RFT" "${LOG}" "learner produced no update log lines -- it never trained"
-  info "rollout artefacts found: ${N_SHARDS}"
+  info "rollout artifacts found: ${N_SHARDS}"
   pass "4 RFT" "$(( $(date +%s) - _t0 ))"
 fi
 
@@ -322,7 +322,7 @@ fi
 banner "SMOKE TEST COMPLETE"
 printf '%sAll requested steps passed%s (%ss total).\n' "${C_OK}" "${C_OFF}" "$(( $(date +%s) - _t0_all ))"
 printf 'Artefacts kept in: %s\n' "${SMOKE_OUT}"
-printf '\nNext: launch the real Table-3 runs, e.g.\n'
+printf '\nNext: launch the full runs, e.g.\n'
 printf '  DATA_ROOT=%s OUT_ROOT=<runs> MAX_STEPS=40000 bash %s\n' \
        "${DATA_ROOT}" "${RELEASE_ROOT}/train/sft_all_heads.sh"
 exit 0

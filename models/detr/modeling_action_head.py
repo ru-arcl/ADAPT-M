@@ -45,7 +45,7 @@ def resolve_vlm_hidden_size(config, default=DEFAULT_VLM_HIDDEN_SIZE):
     """Read the declared VLM conditioning width from a config / args object.
 
     `config` may be an argparse.Namespace, a dict, or None. When the attribute is missing we
-    return `default`, which keeps the historical behaviour (Qwen3-VL, 2048) for every existing
+    return `default`, which keeps the historical behavior (Qwen3-VL, 2048) for every existing
     config and checkpoint.
     """
     value = None

@@ -204,7 +204,7 @@ Both JSONs (`rl/<algo>/configs/<algo>_config_libero.json`) are LIBERO-specific:
   `chunk_size * action_dim = 56` numbers; the actor executes them one env step at a
   time. Must match the chunk the SFT model was trained with for LIBERO (8).
   (The agent slices the base model's chunk down to this length, so a longer SFT
-  chunk is tolerated, but keep them equal for the reproduction.)
+  chunk is tolerated, but keep them equal.)
 - **`action_dim: 7`, `state_dim: 7`** — LIBERO's 7-DoF OSC delta action
   (x, y, z, roll, pitch, yaw, gripper) and the 7-D proprio state. RoboTwin configs
   in the same folders use different dims; do not cross-use them.
@@ -220,7 +220,7 @@ Both JSONs (`rl/<algo>/configs/<algo>_config_libero.json`) are LIBERO-specific:
   run is clearly improving.
 - **`discount: 0.99`**, **`tau: 0.005`** (SAC target-net Polyak), **`num_qs: 2`**
   (twin critics), **`clip_eps: 0.2` / `vf_coef: 0.5` / `ent_coef: 0.0`** (PPO) —
-  standard values, unchanged from the paper runs.
+  standard values; the SAC values match Table A6 of the paper.
 - **`z_dim: 2048`, `image_feat_dim: 384`, `hidden_dim: 512`** — dimensions of the
   frozen features the residual/critic MLPs consume (VLM hidden, DINOv2-small feature,
   SFT head hidden). These must match the SFT checkpoint; don't touch them.
@@ -239,10 +239,8 @@ there is the RFT gain.
 
 Note that `sft/eval_libero_spatial.py` (the `eval/` component of this release)
 evaluates the **SFT checkpoint only** — it has no hook for loading an RL snapshot.
-The repo ships a standalone snapshot evaluator only for PPO
-(`rl/ppo/eval_ppo_rl_snapshot.py`) and only for the RoboTwin env, so a clean
-offline LIBERO re-scoring of an RFT snapshot is **not part of this release**;
-report the actor-side success rate. (If you want a dedicated eval pass, re-run the
+An offline LIBERO re-scoring of an RFT snapshot is **not part of this release**;
+use the actor-side success rate. (If you want a dedicated eval pass, re-run the
 **actor alone** against a finished `ROLLOUT_DIR`: on start-up it loads
 `shared/latest_rl_snapshot.pt`, and with no learner running that snapshot never
 changes, so its episode successes are a fixed-policy evaluation.)

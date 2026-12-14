@@ -4,12 +4,11 @@ The action head (CVAE / diffusion / flow matching / normalizing flow) never sees
 only consumes one vector per sample: **the last-layer hidden state at the last non-padding
 token**, detached. That single seam is what makes the VLM backbone swappable.
 
-* **`qwen3vl` — Qwen3-VL-2B-Instruct, frozen. This is the default and the one the
-  LIBERO Table-3 reproduction uses.** Small (~2 B), one conda env, no extra PYTHONPATH.
-  If you only want to reproduce Table 3, stop reading after §2.
-* **`internvl8b` — InternVL-8B, frozen. An alternative backbone, offered for
-  larger-backbone experiments. It is *not* required for the Table-3 reproduction**, and no
-  number in the paper's Table 3 depends on it.
+* **`qwen3vl` — Qwen3-VL-2B-Instruct, frozen. This is the default and the backbone of the
+  paper's controlled action-head comparison (Table 3).** Small (~2 B), one conda env, no
+  extra PYTHONPATH. If you only run the LIBERO-Spatial launchers, stop reading after §2.
+* **`internvl8b` — InternVL2-8B, frozen. An alternative backbone, offered for
+  larger-backbone experiments.** The LIBERO-Spatial launchers do not need it.
 
 The registry lives in [`configs/backbones.sh`](configs/backbones.sh); run
 `bash configs/backbones.sh` to print it.
@@ -52,7 +51,7 @@ backbone_export_pythonpath internvl8b   # prepends that entry to $PYTHONPATH
 backbone_check_env  internvl8b          # warns if the active conda env is wrong
 ```
 
-Default behaviour is unchanged: **`qwen3vl` is the default backbone**, and
+Default behavior is unchanged: **`qwen3vl` is the default backbone**, and
 `--attn_implementation` still defaults to `flash_attention_2`, so a training command that
 omits both flags behaves exactly as it did before the registry existed.
 
@@ -65,13 +64,13 @@ of failing deep inside the first forward pass. The Python-side backbone itself i
 and verifiable -- see section 6.
 
 `train/sft_one_head.sh` forwards `VLM_BACKBONE=<key>` through this registry (unset = the
-trainer default = historical behaviour).
+trainer default = historical behavior).
 
 `backbone_flags` probes `sft/train_sft.py` for a `--vlm_backbone` declaration:
 
 * flag present → it prints `--vlm_backbone <key>`;
 * flag absent (older checkout) → it prints **nothing** for `qwen3vl` (the historical
-  hard-coded path *is* Qwen3-VL, so behaviour is identical) and **fails loudly** for any
+  hard-coded path *is* Qwen3-VL, so behavior is identical) and **fails loudly** for any
   other backbone, rather than silently training the wrong one.
 
 Registry keys accept aliases (`qwen`, `qwen3`, `internvl`, `internvl-8b`, …).
@@ -85,7 +84,7 @@ This is the constraint that shapes the whole design:
 | backbone | required `transformers` | conda env |
 |---|---|---|
 | `qwen3vl` | **4.57.6** (`Qwen3VLForConditionalGeneration` does not exist before that) | `RoboTwin` (has `flash_attn`), or `libero-clean` with `--attn_implementation sdpa` |
-| `internvl8b` | **4.44.0** (the legacy InternVL modelling code breaks on 4.57) | `RoboTwin_t44` |
+| `internvl8b` | **4.44.0** (the legacy InternVL modeling code breaks on 4.57) | `RoboTwin_t44` |
 
 There is no version of `transformers` that satisfies both. Consequences:
 
@@ -116,7 +115,7 @@ ships only `tokenization_internlm2.py` and `zero_to_fp32.py`. Therefore
 `AutoModel.from_pretrained(ckpt, trust_remote_code=True)` **cannot** load it: there is no
 remote code to trust.
 
-The modelling code lives in the InternVL repo instead:
+The modeling code lives in the InternVL repo instead:
 
 ```
 /path/to/Code/VLA_RL_litao_0327_RL_LOOP/InternVL/internvl_chat/internvl/model/internvl_chat/

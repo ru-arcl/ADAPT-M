@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # ============================================================================
-# ADAPT-M / LIBERO-Spatial repro -- train ONE action head (Table 3 row)
+# ADAPT-M / LIBERO-Spatial -- train ONE action head
 # ============================================================================
-# Apple-to-apple protocol: frozen Qwen3-VL-2B + frozen dinov2-small backbone,
+# Shared protocol: frozen Qwen3-VL-2B + frozen dinov2-small backbone,
 # identical LIBERO-Spatial data, identical 40k-step schedule / batch / lr /
 # seed. The ONLY thing that varies across rows is the head flag block, which
 # comes from configs/heads.sh.
@@ -21,7 +21,7 @@
 #   QWEN_PATH      default /path/to/Code/ckpt_dir/Qwen3-VL-2B-Instruct
 #   DINO_PATH      default /path/to/Code/ckpt_dir/dinov2-small
 #   NPROC          default 4      (GPUs / torchrun processes)
-#   MAX_STEPS      default 40000  (Table 3 apple-to-apple schedule)
+#   MAX_STEPS      default 40000  (the paper schedule, identical for every head)
 #   PER_DEVICE_BS  default 8
 #   GRAD_ACCUM     default 2      (effective batch = NPROC*BS*ACCUM = 64)
 #   TASK_SUBSET    default ""     (empty = all 10 tasks; e.g. "0,1,2" for a smoke run)
@@ -32,7 +32,7 @@
 #   ATTN_IMPL      default ""     (e.g. "sdpa"; only passed if train_sft.py
 #                                  supports --attn_implementation, else warned+skipped)
 #   VLM_BACKBONE   default ""     (empty = trainer default 'qwen3vl' = historical
-#                                  behaviour. A key from configs/backbones.sh selects
+#                                  behavior. A key from configs/backbones.sh selects
 #                                  another frozen VLM; the registry also checks the
 #                                  conda env and extends PYTHONPATH. See BACKBONES.md.)
 #   EXTRA_ARGS     default ""     (appended verbatim to the torchrun command)
@@ -176,7 +176,7 @@ fi
 
 # --------------------------- optional backbone passthrough -----------------
 # Unset (the default) => nothing is passed and the trainer uses its own default
-# backbone, qwen3vl -- i.e. byte-identical to the pre-registry behaviour.
+# backbone, qwen3vl -- i.e. byte-identical to the pre-registry behavior.
 # Set VLM_BACKBONE=<key from configs/backbones.sh> to select another one; the
 # registry supplies the flag, the required conda env check and the extra PYTHONPATH.
 BACKBONE_ARGS=""

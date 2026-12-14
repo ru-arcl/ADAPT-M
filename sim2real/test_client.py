@@ -91,7 +91,7 @@ DISCOVERY_CAMERA_KEYS = tuple(SERVER_CAMERA_ALIASES) + LIBERO_CAMERA_NAMES
 
 # --- test-only constants ----------------------------------------------------------------
 # Synthetic frame size. Only the aspect ratio is meaningful (the policy resizes to its own
-# head_image_size internally); 640x480 just matches the usual RealSense colour stream so the
+# head_image_size internally); 640x480 just matches the usual RealSense color stream so the
 # request payload size is representative of a real run.
 DEFAULT_SYNTHETIC_WH = (640, 480)
 SYNTHETIC_JPEG_QUALITY = 90

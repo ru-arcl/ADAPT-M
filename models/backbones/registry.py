@@ -23,7 +23,7 @@ VLM_BACKBONES: Dict[str, str] = {
     "internvl8b": "models.backbones.internvl:InternVL8BBackbone",
 }
 
-# Default backbone — keeps existing behaviour bit-identical when unspecified.
+# Default backbone — keeps existing behavior bit-identical when unspecified.
 DEFAULT_BACKBONE = "qwen3vl"
 
 

@@ -1,4 +1,4 @@
-# ADAPT-M supplementary — LIBERO-Spatial reproduction (Qwen3-VL-2B backbone)
+# ADAPT-M — LIBERO-Spatial launchers (Qwen3-VL-2B backbone)
 # Install torch matching your CUDA first, e.g.:
 #   pip install torch==2.4.0 torchvision --index-url https://download.pytorch.org/whl/cu121
 torch>=2.1
@@ -28,7 +28,7 @@ ipython                     # models/detr/{modeling_action_head,backbone,transfo
 # Do NOT install LIBERO's own requirements.txt (it pins transformers==4.21.1).
 #   https://github.com/Lifelong-Robot-Learning/LIBERO
 #
-# Real-robot deployment (sim2real/) — NOT needed for the LIBERO reproduction.
+# Real-robot deployment (sim2real/) — NOT needed for the LIBERO launchers.
 #   GPU host (action server):  pip install pyzmq msgpack
 #   robot host (client):       pip install pyzmq msgpack numpy opencv-python pyrealsense2 piper_sdk
 #                              (the robot host needs no torch, no transformers, no checkpoint)

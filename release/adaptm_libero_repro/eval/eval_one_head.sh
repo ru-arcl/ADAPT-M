@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # =============================================================================
 # eval_one_head.sh -- closed-loop LIBERO-Spatial evaluation of ONE trained
-# action head (one row of Table 3).
+# action head.
 #
 # Wraps `python -m sft.eval_libero_spatial` (repo root, unmodified research
 # code) and writes one JSON per head; eval/make_table3.py aggregates those
-# JSONs into Table 3.
+# JSONs into the comparison table.
 #
 # ENVIRONMENT (important):
 #   Run this in the LIBERO simulation conda env `libero-clean`
@@ -122,7 +122,7 @@ else
 fi
 
 # The CVAE prior module must be rebuilt exactly as it was trained, otherwise the
-# checkpoint loads into the wrong (or a randomly initialised) prior and the number is
+# checkpoint loads into the wrong (or a randomly initialized) prior and the number is
 # meaningless. sft/eval_libero_spatial.py takes --prior_mode / --state_cond_no_task
 # for this; both are derived from the SAME configs/heads.sh entry that trained the run.
 # Non-CVAE heads have no latent prior -- head_spec reports prior_mode=none for them and

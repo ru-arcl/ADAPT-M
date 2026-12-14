@@ -1,4 +1,4 @@
-# Data: LIBERO-Spatial for the ADAPT-M Table 3 reproduction
+# Data: LIBERO-Spatial for the ADAPT-M action-head launchers
 
 This directory contains **one script**, `prepare_libero_spatial.py`, which validates your
 copy of the LIBERO-Spatial demonstrations and produces the normalization-stats pickle that
@@ -123,7 +123,7 @@ python -m release.adaptm_libero_repro.data.prepare_libero_spatial \
     --stats_path "$LIBERO_DATA_ROOT/libero_spatial_stats.pkl"
 ```
 
-Equivalent invocation by path (same behaviour; the script bootstraps the repo root itself):
+Equivalent invocation by path (same behavior; the script bootstraps the repo root itself):
 
 ```bash
 PYTHONPATH="$REPO_ROOT" python "$REPO_ROOT/release/adaptm_libero_repro/data/prepare_libero_spatial.py" \
@@ -150,7 +150,7 @@ Useful flags:
 | `--force` | recompute the stats pickle even if it already exists (it is cached) |
 | `--deep_check` | inspect *every* demo, not just the first per task (slower, thorough) |
 | `--task_ids 0,1,2` | restrict validation/summary to a subset |
-| `--allow_subset_stats` | allow writing a stats pickle from a subset (smoke tests only — **not** comparable to the paper numbers, which normalize over all 10 tasks) |
+| `--allow_subset_stats` | allow writing a stats pickle from a subset (smoke tests only — **not** comparable to full runs, which normalize over all 10 tasks) |
 
 Exit codes: `0` OK, `1` validation failed, `2` bad arguments / missing python deps.
 

@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # ============================================================================
-# ADAPT-M / LIBERO-Spatial repro -- train ALL Table 3 action heads
+# ADAPT-M / LIBERO-Spatial -- train ALL action heads of the comparison (paper Table 3)
 # ============================================================================
 # Sequentially runs train/sft_one_head.sh once per registry head, into
 #   ${OUT_ROOT}/<head>/
 # with an identical backbone / data / 40k-step schedule for every row, so the
-# resulting checkpoints form the apple-to-apple Table 3 comparison.
+# resulting checkpoints form the controlled action-head comparison.
 #
 # USAGE
 #   DATA_ROOT=/path/to/libero_spatial \
-#   OUT_ROOT=/path/to/runs/table3 \
+#   OUT_ROOT=/path/to/runs/heads \
 #   bash train/sft_all_heads.sh
 #
 #   # subset / different order:
@@ -75,11 +75,11 @@ unset _v
 mkdir -p "${OUT_ROOT}"
 
 echo "############################################################################"
-echo "# ADAPT-M LIBERO-Spatial Table 3 sweep"
+echo "# ADAPT-M LIBERO-Spatial action-head sweep"
 echo "#   heads    : ${HEAD_LIST[*]}"
 echo "#   out root : ${OUT_ROOT}"
 echo "#   data root: ${DATA_ROOT}"
-echo "#   steps    : ${MAX_STEPS:-40000} (apple-to-apple; identical for every head)"
+echo "#   steps    : ${MAX_STEPS:-40000} (identical for every head)"
 echo "############################################################################"
 echo
 

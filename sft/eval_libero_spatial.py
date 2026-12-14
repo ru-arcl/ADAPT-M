@@ -83,7 +83,7 @@ def build_model(head_type: str, use_task_prior: int,
     `prior_mode` / `state_cond_no_task` MUST match what the checkpoint was trained
     with (see release/adaptm_libero_repro/configs/heads.sh): they decide which prior
     submodule is instantiated, and a mismatch loads the checkpoint with the wrong
-    (or a randomly initialised) prior. Defaults reproduce the historical behaviour
+    (or a randomly initialized) prior. Defaults reproduce the historical behavior
     of this script, which hard-coded prior_mode="transformer".
 
     The `nf_*` arguments matter for the same reason: unlike the diffusion / flow-matching

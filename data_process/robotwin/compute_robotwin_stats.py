@@ -36,8 +36,8 @@ Usage::
         [--all_tasks]                         # use every task dir present under data_root
         [--compare_to /path/to/existing_stats.pkl]   # sanity-check against a reference file
 
-Note on reproducing the *released* ``dataset_stats_all_task.pkl`` exactly
-------------------------------------------------------------------------
+Note on matching a previously built ``dataset_stats_all_task.pkl`` exactly
+-------------------------------------------------------------------------
 You generally will not, and that is expected. Regenerating from the public
 5-task ``*_filterd`` release and diffing against the shipped file gives
 ``max|Δ| ≈ 0.15`` on the means/stds, because the shipped file was pooled over the

@@ -356,7 +356,7 @@ def main():
         if not Path(path).exists():
             raise SystemExit(f"[error] {flag} does not exist: {path}")
 
-    # CUDA_VISIBLE_DEVICES only takes effect if it is set BEFORE torch initialises CUDA, hence
+    # CUDA_VISIBLE_DEVICES only takes effect if it is set BEFORE torch initializes CUDA, hence
     # the lazy import of AdaptMPolicy (which imports torch) below. After the mask, device
     # "cuda" IS the requested physical GPU.
     os.environ["CUDA_VISIBLE_DEVICES"] = str(args.gpu)

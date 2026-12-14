@@ -310,7 +310,7 @@ def main(argv=None) -> int:
                          "10 tasks are selected, unless --allow_subset_stats is given.")
     ap.add_argument("--allow_subset_stats", action="store_true",
                     help="compute stats over the --task_ids subset only (smoke tests). "
-                         "Such a pickle is NOT comparable with the paper numbers.")
+                         "Such a pickle is NOT comparable with full 10-task runs.")
     ap.add_argument("--check_only", action="store_true",
                     help="validate the layout and print the summary; do not compute or write stats")
     ap.add_argument("--force", action="store_true",
@@ -349,7 +349,7 @@ def main(argv=None) -> int:
         subset = len(task_ids) != len(LIBERO_SPATIAL_TASKS)
         if subset and not args.allow_subset_stats:
             print(f"\n[FAIL ] --task_ids selects {len(task_ids)}/{len(LIBERO_SPATIAL_TASKS)} tasks. "
-                  "Stats for the paper runs must cover all 10 tasks.\n"
+                  "Stats for full runs must cover all 10 tasks.\n"
                   "        Re-run without --task_ids, or pass --allow_subset_stats for a smoke-test pickle.")
             print_summary(per_task, None, args.action_dim, args.state_dim)
             return 1

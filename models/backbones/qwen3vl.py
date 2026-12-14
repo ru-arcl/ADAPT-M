@@ -34,7 +34,7 @@ class Qwen3VLBackbone(VLMBackbone):
     Args:
         path: local path / HF id of the Qwen3-VL checkpoint.
         attn_implementation: ``"flash_attention_2"`` (default, matches today's
-            behaviour) or ``"sdpa"`` for eval envs without flash-attn.
+            behavior) or ``"sdpa"`` for eval envs without flash-attn.
         torch_dtype: compute dtype, bf16 by default.
         freeze: keep ``True``; exposed only so a future unfrozen ablation does
             not need to fork this class.

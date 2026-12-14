@@ -4,10 +4,9 @@ LIBERO data-preparation scripts. Two ways in:
 
 - **Canonical (recommended): one-click** `regenerate_libero_spatial.py` — raw LIBERO-Spatial
   demos → cleaned training HDF5 + stats in a single pass. Use this for new runs.
-- **Historical pipeline** under `sft/` and `rl/` — the original per-stage scripts from the
-  research repo, kept verbatim for traceability (same "keep all dated versions" policy as
-  `robotwin/`). Superseded by the one-click script, but preserved so older datasets remain
-  reproducible.
+- **Per-stage pipeline** under `sft/` and `rl/` — the original per-stage scripts, kept with
+  their dated versions (as in `robotwin/`). Superseded by the one-click script, but kept so
+  older dataset layouts can still be regenerated.
 
 All scripts have **in-file** I/O paths — edit the constants at the top before running. They
 are standalone, not importable modules.
@@ -63,5 +62,5 @@ single-data layouts, and the generic (non-single-task) JSON processor `4.process
 
 > **Note on RFT:** the live ADAPT-M LIBERO RFT path uses **online** rollouts
 > (`rl/env/libero_vec_env.py`), not these offline q-chunking buffers. They are retained for
-> reproducing the original offline-replay experiments and as the LIBERO counterpart to
+> offline-replay experiments and as the LIBERO counterpart to
 > `robotwin/rl/`.

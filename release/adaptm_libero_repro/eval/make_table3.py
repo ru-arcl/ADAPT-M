@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Aggregate LIBERO-Spatial eval JSONs into Table 3.
+"""Aggregate LIBERO-Spatial eval JSONs into an action-head comparison table.
 
-Table 3 = "Apple-to-apple comparison of action heads on LIBERO-Spatial":
-identical frozen backbone / data / schedule, only the action head differs.
+The setting matches the action-head ablation (Table 3 of the paper): identical
+frozen backbone / data / schedule, only the action head differs.
 Rows = heads, columns = per-task success rate (T0..T9) + overall SR
 (+ optional best val L1).
 
@@ -42,13 +42,9 @@ the table incrementally while evals are still running. Every head is treated
 identically: a row shows numbers iff a usable --results JSON was supplied for
 it, and dashes otherwise.
 
-The "Normalizing Flow" row (Table 3 row 6) is produced from a --results JSON
-like any other head: the head exists (models/heads/flowloss.py, selected with
-`--head_type nf` in sft/train_sft.py and sft/eval_libero_spatial.py).
-The published 49.4 remains the AUTHORS' number; whatever this script renders is
-regenerated locally from your own eval JSON. The shipped nf_* defaults are the
-author-confirmed published configuration, so row 6 is on the same footing as
-every other row: regenerated, not quoted.
+The "Normalizing flow" row is produced from a --results JSON like any other
+head (models/heads/flowloss.py, selected with `--head_type nf` in
+sft/train_sft.py and sft/eval_libero_spatial.py).
 
 Optional best-val-L1 column:
   --val_l1 cvae_prior=0.0123                       (literal value)
@@ -69,35 +65,35 @@ from typing import Dict, List, Optional
 # Pretty row labels for the known registry keys (kept in sync with configs/heads.sh).
 DEFAULT_LABELS = {
     # Fig. 1 panel 1 -- fixed N(0,I) prior (ACT-style)
-    "cvae_noprior": "CVAE (no prior)",
-    "cvae_no_prior": "CVAE (no prior)",
-    "cvae": "CVAE (no prior)",
+    "cvae_noprior": "Fixed prior",
+    "cvae_no_prior": "Fixed prior",
+    "cvae": "Fixed prior",
     # Fig. 1 panel 2 -- per-task prior p(z|task)
-    "cvae_task_prior": "CVAE (w/ task prior)",
-    "cvae_prior": "CVAE (w/ task prior)",
-    "cvae_with_prior": "CVAE (w/ task prior)",
-    "cvae_taskprior": "CVAE (w/ task prior)",
+    "cvae_task_prior": "Per-task prior",
+    "cvae_prior": "Per-task prior",
+    "cvae_with_prior": "Per-task prior",
+    "cvae_taskprior": "Per-task prior",
     # Fig. 1 panel 3 -- ADAPT-M's adaptive, observation-conditioned prior p(z|o)
-    "cvae_adaptive_prior": "CVAE (w/ adaptive prior)",
-    "cvae_adaptive": "CVAE (w/ adaptive prior)",
-    "cvae_obs_prior": "CVAE (w/ adaptive prior)",
-    "cvae_state_cond": "CVAE (w/ adaptive prior)",
-    "adaptm": "CVAE (w/ adaptive prior)",
-    # optional extra, not a Table 3 row
+    "cvae_adaptive_prior": "Observation-conditioned prior",
+    "cvae_adaptive": "Observation-conditioned prior",
+    "cvae_obs_prior": "Observation-conditioned prior",
+    "cvae_state_cond": "Observation-conditioned prior",
+    "adaptm": "Observation-conditioned prior",
+    # optional extra, not part of the paper's comparison
     "cvae_mog": "CVAE (w/ MoG prior)",
     "diffusion": "Diffusion",
     "ddpm": "Diffusion",
-    "flowmatch": "Flow Matching",
-    "flow_matching": "Flow Matching",
-    "fm": "Flow Matching",
-    "nflow": "Normalizing Flow",
-    "normflow": "Normalizing Flow",
-    "nf": "Normalizing Flow",
-    "normalizing_flow": "Normalizing Flow",
+    "flowmatch": "Flow matching",
+    "flow_matching": "Flow matching",
+    "fm": "Flow matching",
+    "nflow": "Normalizing flow",
+    "normflow": "Normalizing flow",
+    "nf": "Normalizing flow",
+    "normalizing_flow": "Normalizing flow",
 }
 
 # Canonical registry keys, same spelling and order as HEAD_ORDER in configs/heads.sh
-# (the six Table 3 rows; normalizing_flow is row 6).
+# (the six heads of the action-head comparison).
 # The alias spellings above are still accepted on the command line.
 DEFAULT_ORDER = ["cvae_no_prior", "cvae_task_prior", "cvae_adaptive_prior",
                  "diffusion", "flowmatch", "normalizing_flow"]
@@ -305,7 +301,7 @@ def render_markdown(rows: List[Row], task_ids: List[int], show_val: bool,
     head = ["Head"] + [f"T{t}" for t in task_ids] + ["Overall"]
     if show_val:
         head.append("val L1")
-    out = ["# Table 3 — Action-head comparison on LIBERO-Spatial", "",
+    out = ["# Action-head comparison on LIBERO-Spatial", "",
            caption, "",
            "| " + " | ".join(head) + " |",
            "|" + "|".join(["---"] * len(head)) + "|"]
@@ -324,13 +320,8 @@ def render_markdown(rows: List[Row], task_ids: List[int], show_val: bool,
         else:
             out.append(f"- `{r.key}`: (no results)")
     out += ["",
-            "> These numbers are regenerated from the eval JSONs listed above. They are "
-            "not the published Table-3 values; head sampling is stochastic and unseeded, "
-            "so exact bit-level agreement with the paper is not expected. The published "
-            "values are reproduced for reference in the release README.",
-            "> The *Normalizing Flow* row is regenerated from a local `--head_type nf` "
-            "eval JSON like every other row, at the author-confirmed published "
-            "configuration. The 49.4 in the release README is the authors' own number."]
+            "> Generated from the eval JSONs listed above. Head sampling at eval time is "
+            "stochastic and unseeded, so reruns of the same checkpoint vary by a few points."]
     return "\n".join(out) + "\n"
 
 
@@ -343,9 +334,7 @@ def render_latex(rows: List[Row], task_ids: List[int], show_val: bool,
         hdr.append("val L1")
     lines = [
         "% Auto-generated by release/adaptm_libero_repro/eval/make_table3.py -- do not edit by hand.",
-        "% Regenerated from local eval JSONs; NOT the published Table-3 values (unseeded head",
-        "% sampling => a few points of run-to-run drift). This includes the Normalizing-Flow",
-        "% row: the published 49.4 is the authors' number, not anything produced here.",
+        "% Generated from local eval JSONs (unseeded head sampling => a few points of run-to-run drift).",
         "\\begin{table}[t]",
         "\\centering",
         "\\small",
@@ -373,7 +362,7 @@ def render_latex(rows: List[Row], task_ids: List[int], show_val: bool,
 # ------------------------------------------------------------------------ main
 def main():
     ap = argparse.ArgumentParser(
-        description="Aggregate eval_libero_spatial JSONs into Table 3.")
+        description="Aggregate eval_libero_spatial JSONs into an action-head comparison table.")
     ap.add_argument("--results", action="append", default=[], metavar="HEAD=PATH",
                     help="repeatable: registry key = eval JSON path")
     ap.add_argument("--val_l1", action="append", default=[], metavar="HEAD=VALUE",
@@ -408,7 +397,7 @@ def main():
     caption = caption_bits(rows, task_ids)
 
     print()
-    print("Table 3 — Apple-to-apple comparison of action heads on LIBERO-Spatial")
+    print("Action-head comparison on LIBERO-Spatial")
     print(caption)
     print()
     print(render_text(rows, task_ids, show_val))

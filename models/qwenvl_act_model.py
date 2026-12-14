@@ -3,7 +3,7 @@
 The VLM backbone is frozen; we extract the last-layer hidden state at the
 last prompt token and pass it (detached) to the CVAE action head together
 with image / qpos / task_emb.  The backbone is selected through
-``models.backbones`` (default ``qwen3vl``, i.e. the historical behaviour).
+``models.backbones`` (default ``qwen3vl``, i.e. the historical behavior).
 """
 
 import argparse

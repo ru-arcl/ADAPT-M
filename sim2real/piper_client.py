@@ -221,7 +221,7 @@ class CameraRig:
         if not self.use_hardware:
             warn("cameras are SYNTHETIC (--dry_run_sensors synthetic): the frames carry no scene, "
                  "so the returned actions validate the wire and the unit conversion ONLY, never "
-                 "the policy's behaviour.")
+                 "the policy's behavior.")
             return
 
         import pyrealsense2 as rs  # lazy: absent on a laptop running the dry-run smoke test
@@ -584,12 +584,12 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
                         " Verified against the server's reply before the first command is sent.")
     p.add_argument("--camera_serials", type=csv_list, default=None,
                    help="one RealSense serial per camera, SAME order as --camera_names")
-    # 640x480 @ 30 fps is the RealSense D4xx colour stream mode every device supports; it is a
+    # 640x480 @ 30 fps is the RealSense D4xx color stream mode every device supports; it is a
     # capture setting only -- the policy resizes internally, so it does not have to match
     # training. TODO: pin these to the mode your training recordings used.
-    p.add_argument("--capture_width", type=int, default=640, help="RealSense colour stream width")
-    p.add_argument("--capture_height", type=int, default=480, help="RealSense colour stream height")
-    p.add_argument("--camera_fps", type=int, default=30, help="RealSense colour stream FPS")
+    p.add_argument("--capture_width", type=int, default=640, help="RealSense color stream width")
+    p.add_argument("--capture_height", type=int, default=480, help="RealSense color stream height")
+    p.add_argument("--camera_fps", type=int, default=30, help="RealSense color stream FPS")
     p.add_argument("--send_width", type=int, default=0,
                    help="0 = send frames at capture resolution. Resizing to the policy's training "
                         "size belongs on the server (--render_width/--render_height); this is a "

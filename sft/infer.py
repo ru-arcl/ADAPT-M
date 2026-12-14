@@ -37,7 +37,7 @@ def load_model(ckpt_path, qwen_path, dino_path, args_path=None):
 
     # This helper builds ONE wrapper: the CVAE head. A diffusion / flowmatch / nf checkpoint
     # would load under strict=False with every head tensor silently dropped and predict from a
-    # randomly initialised head, so refuse it instead.
+    # randomly initialized head, so refuse it instead.
     # TODO: dispatch on head_type here as sim2real/adaptm_policy.py does.
     head_type = str(train_args.get("head_type", "cvae"))
     if head_type != "cvae":

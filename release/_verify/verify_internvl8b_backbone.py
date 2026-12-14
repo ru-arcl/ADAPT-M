@@ -8,7 +8,7 @@ Why this is not a plain `AutoModel.from_pretrained(trust_remote_code=True)`:
   * the checkpoint's config `auto_map` references `modeling_internvl_chat.py` /
     `configuration_internvl_chat.py`, but those files are NOT shipped inside the
     checkpoint directory -- they live in the InternVL repo, which must be on PYTHONPATH.
-  * the InternVL modelling code requires transformers 4.44 (conda env `RoboTwin_t44`);
+  * the InternVL modeling code requires transformers 4.44 (conda env `RoboTwin_t44`);
     it breaks on 4.57, which is what the Qwen3-VL envs use.
 
 Run (single GPU, transformers 4.44 env):
@@ -47,7 +47,7 @@ def main():
     if not tv.startswith("4.44"):
         log("warn", f"expected transformers 4.44.x for InternVL; got {tv} (load may fail)")
 
-    # --- 2. import the InternVL modelling code (from the InternVL repo on PYTHONPATH) ---
+    # --- 2. import the InternVL modeling code (from the InternVL repo on PYTHONPATH) ---
     try:
         from internvl.model.internvl_chat import InternVLChatModel
         log("ok", "imported InternVLChatModel from internvl.model.internvl_chat")

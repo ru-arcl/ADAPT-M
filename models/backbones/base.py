@@ -84,7 +84,7 @@ class VLMBackbone(nn.Module, ABC):
 
         Subclasses that are frozen (all of them today) override the module's
         train-mode propagation so that dropout / batch-norm inside the VLM stay
-        deterministic, matching the behaviour of the original model wrappers
+        deterministic, matching the behavior of the original model wrappers
         which call ``self.qwen.eval()`` once and never flip it back.
         """
         super().train(mode)
