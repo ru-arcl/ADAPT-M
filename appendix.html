@@ -84,13 +84,13 @@
       =\Edist{q_\phi(z\mid o,A)}{-\log p_\theta(A\mid o,z)}
       +\beta\,\KL{q_\phi(z\mid o,A)}{p_\eta(z\mid o)} ,
       $$
-      which is Eq.&nbsp;(6) of the paper. The fixed-prior baseline of Eq.&nbsp;(9) of the paper
+      which is Eq.&nbsp;(6) of the paper. The fixed-prior baseline of Eq.&nbsp;(8) of the paper
       replaces $p_\eta(z\mid o)$ by the constant $p_0(z)=\Norm{\bm 0}{I}$ and leaves everything else
       unchanged.</p>
       <p>The whole analysis concerns the second term. Holding the posterior and the decoder fixed, the
       expected regularizer attained by a candidate prior $\pi$ is
       $$ R(\pi)=\Edist{\pdata(o,A)}{\KL{q_\phi(z\mid o,A)}{\pi(z\mid o)}} , $$
-      which is Eq.&nbsp;(11) of the paper. Write
+      which is Eq.&nbsp;(10) of the paper. Write
       $$ r(o,A,z)=\pdata(o,A)\,q_\phi(z\mid o,A) $$
       for the joint distribution induced by the data and the posterior, and define the aggregated
       posterior
@@ -132,7 +132,7 @@
         whenever the posterior contains action-specific information after conditioning on $o$.
         &#8718;</p>
       </div>
-      <p>The identity is Eq.&nbsp;(13) of the paper. It corrects a tempting but invalid conclusion,
+      <p>The identity is Eq.&nbsp;(12) of the paper. It corrects a tempting but invalid conclusion,
       because matching the prior to the aggregated posterior does not generally make
       $\KL{q_\phi(z\mid o,A)}{p_\eta(z\mid o)}$ vanish for each demonstrated action. Its minimum
       expected value is the conditional mutual information in Eq.&nbsp;(A2).</p>
@@ -169,7 +169,7 @@
         correction).</strong> Suppose $\mathcal P_\Theta$ contains the constant map
         $o\mapsto\Norm{\bm 0}{I}$. Then
         $$ R_{\mathcal G}\le R_{\mathcal P_\Theta}\le R_{\mathrm{fix}} , $$
-        which is Eq.&nbsp;(14) of the paper. Writing
+        which is Eq.&nbsp;(13) of the paper. Writing
         $\epsilon_{\mathrm{approx}}=R_{\mathcal P_\Theta}-R_{\mathcal G}\ge0$ for the approximation
         error of the network family,
         $$
@@ -397,7 +397,7 @@
         <p>The adaptive-prior run has lower validation L1 on the five plotted tasks throughout the
         recorded checkpoints. PPS has the largest average reduction, about 19%. These curves come from
         one training seed and do not include uncertainty bands; they are reconstruction diagnostics
-        rather than direct measurements of Eq.&nbsp;(13) of the paper. Like all validation L1 values
+        rather than direct measurements of Eq.&nbsp;(12) of the paper. Like all validation L1 values
         in this work, they are computed with the latent drawn from the posterior, which sees the
         target chunk, and therefore measure reconstruction rather than deployment prediction
         error.</p>
@@ -500,7 +500,7 @@
       of the paper).</p>
       <p><strong>Chunk-level return.</strong> The chunk reward sums the $H$ primitive rewards up to the
       first termination without within-chunk discounting, and bootstrapping uses $\Gamma=\gamma^H$
-      between chunks. This is the chunk-level objective of Eq.&nbsp;(19) of the paper; matching the
+      between chunks. This is the chunk-level objective of Eq.&nbsp;(18) of the paper; matching the
       primitive-step discounted return exactly would require weighting the $j$-th reward of a chunk
       by $\gamma^j$.</p>
       <div class="table-wrap">
