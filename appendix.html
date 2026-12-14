@@ -486,8 +486,8 @@
       that constraint once online data has corrected them.</p>
       <p><strong>Which entropy is regularized.</strong> Let $B=A_k^{\mathrm{base}}$ denote the base
       chunk sampled from the frozen SFT policy at $o$, with law $b(\cdot\mid o)$, and
-      $\Delta=\Delta A_k$. The log-density in the actor loss and in the critic target is conditioned
-      on the sampled $B$, so the regularized quantity is the conditional residual entropy
+      $\Delta=\Delta A_k$. The log-density of Eq.&nbsp;(15) of the paper, used in the actor loss and in
+      the critic target of Eq.&nbsp;(19), is conditioned on the sampled $B$, so the regularized quantity is the conditional residual entropy
       $\mathbb E_{B\sim b(\cdot\mid o)}[\mathcal H(\Delta\mid o,B)]$. The composed chunk $A=B+\Delta$
       has the mixture density $\rho(a\mid o)=\int\pi_\omega^\Delta(a-B\mid o,B)\,b(dB\mid o)$. Since
       adding $B$ is a translation for fixed $(o,B)$, $\mathcal H(A\mid O,B)=\mathcal H(\Delta\mid O,B)$
@@ -495,12 +495,12 @@
       are finite. Freezing the base policy does not make the mutual-information term vanish or stay
       constant as the residual changes, so the objective is not the marginal entropy of the composed
       policy.</p>
-      <p><strong>Critic warm start.</strong> Before online interaction, the critics are trained for
-      $N_{\mathrm{off}}$ updates on chunk transitions built from the demonstrations (Algorithm&nbsp;1
-      of the paper).</p>
+      <p><strong>Critic warm start.</strong> Before online interaction, the critics are warm-started
+      with Cal-QL (Nakamoto et al., 2023) for $N_{\mathrm{off}}$ updates on chunk transitions built
+      from the demonstrations, as in Algorithm&nbsp;1 of the paper.</p>
       <p><strong>Chunk-level return.</strong> The chunk reward sums the $H$ primitive rewards up to the
       first termination without within-chunk discounting, and bootstrapping uses $\Gamma=\gamma^H$
-      between chunks. This is the chunk-level objective of Eq.&nbsp;(18) of the paper; matching the
+      between chunks. This is the chunk-level objective of Eq.&nbsp;(18) of the paper. Matching the
       primitive-step discounted return exactly would require weighting the $j$-th reward of a chunk
       by $\gamma^j$.</p>
       <div class="table-wrap">
@@ -572,11 +572,11 @@
   <section class="section appendix" id="app-real">
     <div class="container narrow">
       <h2 class="section-title">E. Real-Robot Deployment</h2>
-      <p>The physical platform pairs two AgileX PiPER arms with a head camera and two wrist cameras,
-      arranged to match the simulated RoboTwin2.0 tabletop. We describe the interface of the
-      deployment code used with the InternVL2-8B policies. The <code>sim2real/</code> folder of the
-      code repository is a separate implementation for the Qwen3-VL-2B stack and has its own
-      defaults. The policy outputs absolute 14-dimensional targets,
+      <p>The physical platform pairs two AgileX PiPER arms with three RealSense D435 cameras, one
+      head camera and two wrist cameras, arranged to match the simulated RoboTwin2.0 tabletop. All
+      real-robot policies use the InternVL2-8B pipeline of the paper. We describe the interface of
+      the deployment code used for these policies. The <code>sim2real/</code> folder of the code
+      repository implements this interface. The policy outputs absolute 14-dimensional targets,
       six joint angles in radians and one gripper opening in $[0,1]$ per arm, which the driver
       converts to the arm's native units (0.001&deg; per joint unit; the gripper opening scaled to a
       maximum of 70,000 units). Each camera is captured at 640&times;480 and 30&nbsp;fps, resized to
@@ -601,7 +601,7 @@
           to every per-task entry of Tab.&nbsp;5 of the paper.</caption>
         </table>
       </div>
-      <p>With ten trials per task, a per-task interval spans 40 to 55 points (Table&nbsp;A7), so the
+      <p>With ten trials per task, a per-task interval spans 28 to 53 points (Table&nbsp;A7), so the
       per-task differences in Tab.&nbsp;5 of the paper are not individually distinguishable from
       evaluation noise. Pooled over the six tasks, the fixed-prior SFT, adaptive-prior SFT, and
       adaptive-prior RFT policies reach 21/60 [24.2, 47.6], 26/60 [31.6, 55.9], and 37/60
