@@ -4,8 +4,7 @@
 # action head.
 #
 # Wraps `python -m sft.eval_libero_spatial` (repo root, unmodified research
-# code) and writes one JSON per head; eval/make_table3.py aggregates those
-# JSONs into the comparison table.
+# code) and writes one JSON per head (per-task and mean success rates).
 #
 # ENVIRONMENT (important):
 #   Run this in the LIBERO simulation conda env `libero-clean`

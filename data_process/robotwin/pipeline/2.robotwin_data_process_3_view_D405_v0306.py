@@ -775,11 +775,6 @@ if __name__ == "__main__":
     
     from pathlib import Path
     import argparse
-    # 命令行
-    # python /path/to/Code/0703_Libero_ACT_w_vla/vla_sft/data_process/2.0708_process_libero_training_data_multiple_files.py 
-    # --version 0708_libero_spatial_40len_1s1p_1view_shuffle 
-    # --output_path /path/to/liulitao_data/Libero_InternVL/chunksize_40_after_clean/libero_spatial 
-    # --file_name libero_spatial_all_v2_query_response_value_action_reward_images.json
     
     # Parse command-line arguments
     parser = argparse.ArgumentParser()
@@ -787,7 +782,7 @@ if __name__ == "__main__":
     args = parse_args()
     json_path = Path(args.task_info_path)
 
-    # python '/path/to/Code/VLA_RL_litao_0327_RL_LOOP/vla_sft/data_process/robotwin_data_process/2.robotwin_data_process_3_view_D405_021826.py' --process_task task_7
+    # python 2.robotwin_data_process_3_view_D405_v0306.py --process_task task_7
 
     with json_path.open("r", encoding="utf-8") as f:
         task_infos = json.load(f)
@@ -879,8 +874,8 @@ if __name__ == "__main__":
     exit()
 
 
-# python /path/to/Code/VLA_RL_litao_0327_RL_LOOP/vla_sft/data_process/robotwin_data_process/3.RoboTwin_process_RFT_data_for_single_task_040926.py \
+# python 3.RoboTwin_process_RFT_data_for_single_task_051226.py \
 #   --process_task task_0 \
 #   --input-dir-override /path/to/dataset/RoboTwin/robotwin_clean_data/beat_block_hammer/demo_clean \
-#   --input-jsonl /path/to/dataset/RoboTwin/robotwin_clean_rft_data/beat_block_hammer/demo_clean/vlm_v0501_robotwin_tasks_10len_1s1p_3view_shuffle_change_gripper_intupvalue_action_900_step50_view0-1-2_imagenum3_smoothlen10_positionprompt_no0act.jsonl
+#   --input-jsonl /path/to/dataset/RoboTwin/robotwin_clean_rft_data/beat_block_hammer/demo_clean/vlm_v0306_robotwin_tasks_10len_1s1p_3view_shuffle_change_gripper_intupvalue_action_900_step50_view0-1-2_imagenum3_smoothlen10_positionprompt_no0act.jsonl
 

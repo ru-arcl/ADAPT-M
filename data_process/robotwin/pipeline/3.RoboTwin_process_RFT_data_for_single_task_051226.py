@@ -2,16 +2,16 @@
 # RoboTwin RFT transitions aligned with 1.robotwin_data_process_D405_internvl_v0306.py
 #
 # In v0306 SFT, frame at step_id uses label actions_t[step_id + 1] (obs before act).
-# Script 3.RoboTwin_process_RFT_data_for_single_task_031926.py uses chunk starting at
-# actions_t[step_id] — one step earlier than v0306.
+# An earlier version of this stage-3 script started the chunk at actions_t[step_id],
+# one step earlier than v0306.
 #
 # This script loads HDF5 the same way as v0306 and writes robotwin_transition/*.pkl where
 # for each (trajectory_id, step_id), chunk slot i uses:
 #   actions[i]     = actions_t[step_id + 1 + i]
 #   next_actions[i]= actions_t[step_id + 2 + i]
-# (indices clamped at trajectory end, same style as script 3).
+# (indices clamped at trajectory end, as in the earlier version).
 #
-# Valid step_id range: 0 .. step_num - chunk_size - 1  (one fewer chunk per traj than script 3).
+# Valid step_id range: 0 .. step_num - chunk_size - 1  (one fewer chunk per traj than the earlier version).
 # Example: step_num=62, chunk_size=10 -> step_id in [0,51]; last chunk rows align with a[52:62].
 # --------------------------------------------------------
 from __future__ import annotations

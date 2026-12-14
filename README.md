@@ -39,7 +39,7 @@ This repository contains:
 * the controlled action-head comparison on LIBERO-Spatial (frozen Qwen3-VL-2B + DINOv2-small;
   fixed, per-task and observation-conditioned CVAE priors, diffusion, flow matching and
   normalizing flow), driven from `release/adaptm_libero_repro/`;
-* chunk-level residual reinforcement fine-tuning (RFT) with SAC and PPO interfaces;
+* chunk-level residual reinforcement fine-tuning (RFT) with SAC;
 * LIBERO and RoboTwin2.0 data-processing pipelines;
 * `sim2real/`: an action server and client for deploying a checkpoint on AgileX PiPER arms
   (InternVL2-8B backbone by default, Qwen3-VL-2B optional).
@@ -60,12 +60,11 @@ Table A5); the RFT settings of Table A6 are listed in
 │   └── heads/         # diffloss.py, flowmatchloss.py, flowloss.py (normalizing flow)
 ├── datasets/          # LIBERO-Spatial and RoboTwin2.0 datasets + normalization stats
 ├── sft/               # supervised training (train_sft.py) and LIBERO evaluation
-├── rl/                # refinement: sac/, ppo/, env/ (LIBERO vec env), common/
+├── rl/                # refinement: sac/, env/ (LIBERO vec env), common/
 ├── data_process/      # LIBERO and RoboTwin2.0 data pipelines
 ├── sim2real/          # real-robot deployment (AgileX PiPER): action server + client
 └── release/
-    ├── adaptm_libero_repro/   # <-- START HERE: LIBERO-Spatial launchers
-    └── _verify/               # InternVL2-8B backbone verification script
+    └── adaptm_libero_repro/   # <-- START HERE: LIBERO-Spatial launchers
 ```
 
 ---
@@ -164,12 +163,9 @@ HEAD=cvae_adaptive_prior DATA_ROOT=... OUT_DIR=runs/cvae_adaptive_prior bash tra
 CKPT=runs/cvae_adaptive_prior/ckpt_best.pt HEAD=cvae_adaptive_prior STATS_PATH=... \
 OUT_JSON=results/cvae_adaptive_prior.json bash eval/eval_one_head.sh
 
-# 5) refine one task with RL (ALGO=sac or ppo; full-length run, see the release README §4)
+# 5) refine one task with residual SAC (full-length run, see the release README §4)
 ALGO=sac TASK_ID=0 ONLINE_UPDATES=200000 BATCH_SIZE=8 SFT_DIR=runs/cvae_adaptive_prior \
 STATS_PATH=... ROLLOUT_DIR=runs/rft_sac_t0 bash rft/run_rft_one_task.sh
-
-# 6) build the comparison table from the eval JSONs
-python eval/make_table3.py --results cvae_adaptive_prior=results/cvae_adaptive_prior.json --out_tex table.tex
 ```
 
 Add `DRY_RUN=1` to any launcher to print the exact command without running it.
@@ -335,8 +331,7 @@ gripper calibration and the control rate must be checked on each new rig; `sim2r
 
 Known limits of this release:
 
-* The InternVL2-8B backbone is supported for inference (`sim2real/` serves it by default, and
-  `release/_verify/verify_internvl8b_backbone.py` checks the frozen checkpoint loads), but
+* The InternVL2-8B backbone is supported for inference (`sim2real/` serves it by default), but
   `sft/train_sft.py` can only train with `qwen3vl`, so this release cannot itself produce an
   InternVL2-8B checkpoint in the format `sim2real/` loads (`trainable_state` + `args.json`).
 * The RoboTwin2.0 path has no wrapper scripts; see

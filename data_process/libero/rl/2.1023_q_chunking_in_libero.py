@@ -717,7 +717,7 @@ def process_key(key):
 if __name__ == "__main__":
     
     # 命令行
-    # python /path/to/Code/0703_Libero_ACT_w_vla/vla_sft/data_process/2.0708_process_libero_training_data_multiple_files.py --version 0708_libero_spatial_40len_1s1p_1view_shuffle --output_path /path/to/liulitao_data/Libero_InternVL/chunksize_40_after_clean/libero_spatial --file_name libero_spatial_all_v2_query_response_value_action_reward_images.json
+    # python 2.1023_q_chunking_in_libero.py --version 0708_libero_spatial_40len_1s1p_1view_shuffle --output_path /path/to/liulitao_data/Libero_InternVL/chunksize_40_after_clean/libero_spatial --file_name libero_spatial_all_v2_query_response_value_action_reward_images.json
     
     # Parse command-line arguments
     parser = argparse.ArgumentParser()

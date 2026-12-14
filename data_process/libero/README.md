@@ -4,9 +4,9 @@ LIBERO data-preparation scripts. Two ways in:
 
 - **Canonical (recommended): one-click** `regenerate_libero_spatial.py` — raw LIBERO-Spatial
   demos → cleaned training HDF5 + stats in a single pass. Use this for new runs.
-- **Per-stage pipeline** under `sft/` and `rl/` — the original per-stage scripts, kept with
-  their dated versions (as in `robotwin/`). Superseded by the one-click script, but kept so
-  older dataset layouts can still be regenerated.
+- **Per-stage pipeline** under `sft/` and `rl/` — the original per-stage scripts.
+  Superseded by the one-click script, but kept so the VLM-export and offline-replay layouts
+  can still be regenerated.
 
 All scripts have **in-file** I/O paths — edit the constants at the top before running. They
 are standalone, not importable modules.
@@ -34,30 +34,24 @@ Output dir contains:
 Task ids follow the LIBERO benchmark order (== `datasets.dataset_libero_spatial.LIBERO_SPATIAL_TASKS`),
 so `--tasks 0 1 2` stays aligned with SFT `--task_subset 0,1,2` and RFT `--libero_task_id`.
 
-## Historical pipeline
+## Per-stage pipeline
 
-**Filename convention** (numeric prefix = stage, run in order; dated suffixes are successive
-iterations, all kept):
-`0.` raw filtering/prep → `1.` HDF5/dataset regeneration → `2.` VLM/training-data export →
-`4.` JSON post-processing. `foam_` = FoAM-variant branch; `_2_view` = dual-camera export.
+**Filename convention:** the numeric prefix is the stage, run in order:
+`1.` HDF5/dataset regeneration → `2.` VLM/training-data export → `4.` JSON post-processing.
+`_2_view` = dual-camera export.
 
 ### `sft/` — supervised-training (VLM) data
-Raw LIBERO demos → InternVL/VLM SFT data. **Latest canonical:**
+Raw LIBERO demos → InternVL/VLM SFT data:
 - stage-1 (HDF5 regen): `1.libero_dataset_process.py`
 - stage-2 (2-view VLM export): `2.0721_process_libero_data_2_view.py`
-
-Other kept variants: `0.1008_process_libero_4_FoAM.py`, the `foam_*` multi-file/different-length
-variants, `1.0923_internvl_FAST_dataset_process.py` (FAST action-tokenizer export),
-`2.0625_*` / `2.0708_*` (earlier single-/multi-file training-data exports).
+  (imports `common/vlm_data_version.py`; run it with `data_process/common` on `PYTHONPATH`
+  or from that directory)
 
 ### `rl/` — q-chunking / RFT replay data
-Offline q-chunking replay-buffer prep for residual RFT. **Latest canonical:**
+Offline q-chunking replay-buffer prep for residual RFT:
 - stage-1 (q-chunking → pkl, w/ Monte-Carlo return): `1.1129_q_chunking_in_libero_2_single_data_w_mc_return.py`
-- stage-2: `2.1023_q_chunking_in_libero.py`
+- stage-2: `2.1023_q_chunking_in_libero.py` (imports `common/vlm_data_version.py`, as above)
 - stage-4 (JSON post-process / reindex): `4.112125_process_q_chunking_json_for_single_task.py`
-
-Other kept variants cover earlier reward shapings (`_modified_rewards*`), per-pkl vs.
-single-data layouts, and the generic (non-single-task) JSON processor `4.process_q_chunking_json.py`.
 
 > **Note on RFT:** the live ADAPT-M LIBERO RFT path uses **online** rollouts
 > (`rl/env/libero_vec_env.py`), not these offline q-chunking buffers. They are retained for

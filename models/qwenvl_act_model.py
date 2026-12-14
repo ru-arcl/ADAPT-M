@@ -303,7 +303,7 @@ class QwenVLActSFTModel(VLMActionModelBase):
 
         # Cache hooks for posterior μ_q / prior μ_p
         # post_live: non-detached (needed by task_classifier auxiliary loss to flow grad into μ_q)
-        # post:      detached snapshot (used by recompute_metrics / get_last_posterior)
+        # post:      detached snapshot (read back by get_last_posterior)
         self._latent_capture = {}
         def _hook_post(_m, _inp, out):
             self._latent_capture["post_live"] = out

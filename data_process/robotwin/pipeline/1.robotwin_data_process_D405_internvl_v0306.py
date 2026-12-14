@@ -391,7 +391,7 @@ def parse_args():
 if __name__ == "__main__":
     
     # 运行命令：
-    # python '/path/to/Code/VLA_RL_litao/vla_sft/data_process/robotwin_data_process/1.robotwin_data_process_4_internvl_020526.py' --process_task task_1
+    # python 1.robotwin_data_process_D405_internvl_v0306.py --process_task task_1
     from pathlib import Path
     import argparse
     X_max = 527295

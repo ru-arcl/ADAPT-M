@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # =============================================================================
 # ADAPT-M / LIBERO-Spatial -- RFT (reinforcement fine-tuning)
-# Run ONE LIBERO-Spatial task with ONE algorithm (SAC or PPO), WITHOUT SLURM.
+# Run residual SAC on ONE LIBERO-Spatial task, WITHOUT SLURM.
 #
 # Architecture (2 local GPUs, 2 processes, file-system coupled):
 #   actor   (GPU ${ACTOR_GPU})  -- drives the LIBERO sim, writes per-chunk shards
 #                                 into ${ROLLOUT_DIR}/shards/
-#   learner (GPU ${LEARNER_GPU})-- polls those shards, runs residual SAC/PPO
+#   learner (GPU ${LEARNER_GPU})-- polls those shards, runs residual SAC
 #                                 updates, publishes
 #                                 ${ROLLOUT_DIR}/shared/latest_rl_snapshot.pt
 #                                 which the actor hot-reloads.
@@ -56,11 +56,10 @@ unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true
 # ----------------------------------------------------------------------------
 # 3. arguments
 # ----------------------------------------------------------------------------
-ALGO="${ALGO:-sac}"                          # sac | ppo
+ALGO="${ALGO:-sac}"                          # sac (the only RFT algorithm in this release)
 case "${ALGO}" in
   sac) CFG_FLAG="--sac_config" ;;
-  ppo) CFG_FLAG="--ppo_config" ;;
-  *)   echo "[run_rft] ERROR: ALGO must be 'sac' or 'ppo' (got '${ALGO}')" >&2; exit 2 ;;
+  *)   echo "[run_rft] ERROR: ALGO must be 'sac' (got '${ALGO}')" >&2; exit 2 ;;
 esac
 
 TASK_ID="${TASK_ID:-0}"
@@ -112,7 +111,7 @@ for d in "${QWEN_PATH}" "${DINO_PATH}"; do
   [[ -d "${d}" ]] || { echo "[run_rft] ERROR: missing backbone dir: ${d}" >&2; exit 3; }
 done
 
-# Both RL agents (rl/{sac,ppo}/qwenvl_act_{sac,ppo}_agent.py) hard-construct the frozen
+# The RL agent (rl/sac/qwenvl_act_sac_agent.py) hard-constructs the frozen
 # base as QwenVLActSFTModel -- i.e. the CVAE head -- no matter what args.json says. A
 # diffusion / flow-matching / normalizing-flow SFT dir would load with strict=False and
 # silently give a wrong base policy, so refuse it here instead. The check is

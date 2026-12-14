@@ -34,7 +34,7 @@ release. This page lists what differs and which entry points to call directly.
 | cameras | fixed 2 (agentview + eye-in-hand) | `--view_mode` selects: `1view` = `head_camera`; `3view` = `head_camera + left_hand_camera + right_hand_camera` |
 | `--num_tasks` | 10 | number of selected task directories |
 | RL env | `--env_type libero --libero_suite libero_spatial --libero_task_id N` | `--env_type robotwin` + the `--robotwin_*` flags (`--robotwin_task_name`, `--robotwin_task_config`, `--robotwin_root`, …) |
-| RL config | `rl/{sac,ppo}/configs/{sac,ppo}_config_libero.json` | `rl/sac/configs/sac_config_bigres05.json` (chunk 10, 14-D, residual scale 0.5); `rl/{sac,ppo}/configs/{sac,ppo}_config_chunk_h.json` is a template whose `chunk_size` the caller sets |
+| RL config | `rl/sac/configs/sac_config_libero.json` | `rl/sac/configs/sac_config_bigres05.json` (chunk 10, 14-D, residual scale 0.5) |
 | attention | `--attn_implementation sdpa`, `MUJOCO_GL=egl` | default `flash_attention_2` |
 
 Task directories are listed in `datasets/dataset_multitask.py` (`TASK_SPEC` and
@@ -55,7 +55,7 @@ LIBERO.
   [`configs/heads.sh`](configs/heads.sh) transfer unchanged.
 * **InternVL2-8B pipeline:** `data_process/robotwin/training_launchers/` holds the
   InternVL2-8B VLM and VLA launchers for RoboTwin2.0 (see `data_process/robotwin/README.md`).
-* **RFT:** `rl/sac/sac_actor.py` / `rl/sac/sac_learner.py` (and the PPO counterparts) with
+* **RFT:** `rl/sac/sac_actor.py` / `rl/sac/sac_learner.py` with
   `--env_type robotwin` and a RoboTwin config JSON. The actor/learner contract is the one
   described in [`rft/README.md`](rft/README.md); only the env flags and the config change.
   **The RoboTwin2.0 env builder is not included in this release.** With `--env_type robotwin`

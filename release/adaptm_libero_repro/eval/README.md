@@ -7,9 +7,8 @@ DINOv2-small), identical data and training schedule; **only the action head diff
 | file | what it does |
 |---|---|
 | `eval_one_head.sh` | closed-loop evaluation of ONE head over the 10 LIBERO-Spatial tasks → one JSON |
-| `make_table3.py` | reads those JSONs → text table + LaTeX tabular (+ Markdown/JSON) |
 
-Both are thin wrappers: the actual rollout code is the repo's unmodified
+It is a thin wrapper: the actual rollout code is the repo's unmodified
 `sft/eval_libero_spatial.py`.
 
 ---
@@ -147,8 +146,7 @@ steps; the diffusion head is the slowest because it runs 20 denoising steps per 
 
 ### Output JSON
 
-Written by `sft/eval_libero_spatial.py` (schema reproduced here because `make_table3.py`
-parses exactly these keys):
+Written by `sft/eval_libero_spatial.py`:
 
 ```json
 {
@@ -169,68 +167,17 @@ what you asked for.
 
 ---
 
-## 2. Build the comparison table
+## 2. Metrics
 
-```bash
-python eval/make_table3.py \
-  --results cvae_no_prior=$RESULTS/cvae_no_prior.json \
-  --results cvae_task_prior=$RESULTS/cvae_task_prior.json \
-  --results diffusion=$RESULTS/diffusion.json \
-  --results flowmatch=$RESULTS/flowmatch.json \
-  --results normalizing_flow=$RESULTS/normalizing_flow.json \
-  --results cvae_adaptive_prior=$RESULTS/cvae_adaptive_prior.json \
-  --order diffusion,flowmatch,normalizing_flow,cvae_task_prior,cvae_no_prior,cvae_adaptive_prior \
-  --out_tex $RESULTS/table3.tex \
-  --out_md  $RESULTS/table3.md
-```
-
-Prints a readable table to stdout and writes a LaTeX `tabular`
-(`booktabs`: `\toprule/\midrule/\bottomrule`) plus a Markdown copy.
-
-| flag | meaning |
-|---|---|
-| `--results HEAD=PATH` | repeatable; one eval JSON per head |
-| `--order k1,k2,...` | fixes row order (built-in default is the legacy `cvae_no_prior,cvae_prior,diffusion,flowmatch`, then extras — pass `--order` explicitly when using the `cvae_task_prior` / `cvae_adaptive_prior` keys) |
-| `--task_ids` | which task columns to show (default `0..9`) |
-| `--val_l1 HEAD=VALUE` | optional extra column; `VALUE` is a float, a `ckpt_best.meta.json`, or a run dir containing one |
-| `--label HEAD=TEXT` | override the printed row label |
-| `--out_tex` / `--out_md` / `--out_json` | write LaTeX / Markdown / machine-readable aggregate |
-
-Behavior worth knowing:
-
-- **Overall SR = unweighted mean over the tasks actually evaluated.** When every task has
-  the same episode count this equals the pooled `overall_success_rate` in the JSON; if
-  they differ (ragged episode counts) the script prints a `[note]` with both numbers.
-- **Missing head → dash row.** A head with no `--results` entry, a nonexistent file, or a
-  malformed JSON is printed as `--` with a warning on stderr, so you can build the table
-  while evals are still running. Tasks that a JSON does not contain are `--` too, and
-  Overall is then the mean over the present tasks only.
-- The **caption states the episode budget** (e.g. "50 episodes/task") derived from the
-  JSONs, and flags the case where heads were evaluated with inconsistent budgets — those
-  rows are *not* apples-to-apples and the caption says so.
-
-Layout of the printed table (`xx.x` stands for a success rate in %):
-
-```
-Head                    T0    T1  ...    T9  Overall
----------------------------------------------------
-Diffusion             xx.x  xx.x  ...  xx.x     xx.x
-Fixed prior           xx.x  xx.x  ...  xx.x     xx.x
-```
-
----
-
-## 3. Metrics
-
-The table reports closed-loop success rate: same simulator, same tasks, same initial
+The JSON reports closed-loop success rate: same simulator, same tasks, same initial
 states (LIBERO's fixed init-state sets, deterministic per episode index), same episode
-budget, same 8-step action horizon. `sft/train_sft.py` also tracks a validation **L1** on
-held-out action chunks and selects `ckpt_best.pt` by it; pass `--val_l1` to add it as an
-extra column.
+budget, same 8-step action horizon. The overall rate is pooled over the evaluated
+episodes. `sft/train_sft.py` also tracks a validation **L1** on held-out action chunks and
+selects `ckpt_best.pt` by it (written to `ckpt_best.meta.json`).
 
 ---
 
-## 4. Determinism notes
+## 3. Determinism notes
 
 - Episodes use LIBERO's stored init states in order (`init_states[ep]`) and `env.seed(0)`,
   so a rerun of the same checkpoint uses the same initial conditions. Head sampling

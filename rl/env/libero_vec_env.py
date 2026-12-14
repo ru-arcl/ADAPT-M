@@ -1,6 +1,6 @@
 """LIBERO vec-env for residual RFT.
 
-Exposes the SAME interface the RoboTwin actor uses, so sac_actor / ppo_actor can
+Exposes the SAME interface the RoboTwin actor uses, so sac_actor can
 drive LIBERO with only an `--env_type libero` branch:
 
   builder  make_libero_train_envs(...) -> (env, init_obs, instruction, scheduler, seeds)

@@ -141,7 +141,7 @@ class VLMActionModelBase(nn.Module):
         """Conditioning vector for the action head: (B, vlm_hidden_size).
 
         The Qwen-shaped positional signature is preserved because existing
-        callers (``rl/ppo``, ``rl/sac``) call it positionally.  Anything a
+        callers (``rl/sac``) call it positionally.  Anything a
         different backbone needs can be passed as extra keyword arguments; the
         whole lot is forwarded to ``backbone.encode(batch)`` as one dict.
         """

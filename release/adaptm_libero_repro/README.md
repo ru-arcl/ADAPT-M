@@ -186,7 +186,7 @@ OUT_ROOT="$RUNS/sft" NPROC=4 MAX_STEPS=40000 \
 * Outputs per head: `ckpt_best.pt` (best validation L1) + `ckpt_best.meta.json`,
   `ckpt_latest.pt`, rotating `ckpt_step_*.pt`, `args.json` (read by eval/RFT), `train.log`.
 
-### Step 5 — evaluate and build the table
+### Step 5 — evaluate
 
 ```bash
 mkdir -p "$RUNS/results"
@@ -196,30 +196,20 @@ for H in cvae_no_prior cvae_task_prior cvae_adaptive_prior diffusion flowmatch n
   OUT_JSON="$RUNS/results/$H.json" GPU=0 \
     bash "$RELEASE/eval/eval_one_head.sh"
 done
-
-python "$RELEASE/eval/make_table3.py" \
-  --results diffusion="$RUNS/results/diffusion.json" \
-  --results flowmatch="$RUNS/results/flowmatch.json" \
-  --results normalizing_flow="$RUNS/results/normalizing_flow.json" \
-  --results cvae_task_prior="$RUNS/results/cvae_task_prior.json" \
-  --results cvae_no_prior="$RUNS/results/cvae_no_prior.json" \
-  --results cvae_adaptive_prior="$RUNS/results/cvae_adaptive_prior.json" \
-  --order diffusion,flowmatch,normalizing_flow,cvae_task_prior,cvae_no_prior,cvae_adaptive_prior \
-  --out_tex "$RUNS/results/table3.tex" --out_md "$RUNS/results/table3.md"
 ```
 
 Evaluation takes hours per head (10 tasks × 50 episodes × up to 200 steps; diffusion is the
 slowest with 20 denoising steps per model call). Run the heads on separate GPUs in parallel.
-Variables, JSON schema and table options: **[`eval/README.md`](eval/README.md)**.
+Variables and the JSON schema: **[`eval/README.md`](eval/README.md)**.
 
 ---
 
 ## 4. RFT (reinforcement fine-tuning), per task
 
 RFT freezes the VLM, the DINOv2 encoder and the SFT action head, and trains a small
-**residual policy** on online LIBERO rollouts. SAC and PPO share the same actor/learner
-scaffold: an actor process drives the simulator and writes per-chunk shards; a learner
-consumes them and publishes snapshots that the actor hot-reloads. Two GPUs, no scheduler.
+**residual policy** with chunk-level SAC on online LIBERO rollouts: an actor process drives
+the simulator and writes per-chunk shards; a learner consumes them and publishes snapshots
+that the actor hot-reloads. Two GPUs, no scheduler.
 
 ```bash
 # one task, SAC, with the paper's learner budget and batch size (Table A6)
@@ -228,22 +218,20 @@ SFT_DIR="$RUNS/sft/cvae_adaptive_prior" STATS_PATH="$STATS_PATH" \
 ROLLOUT_DIR="$RUNS/rft_sac/task0" \
   bash "$RELEASE/rft/run_rft_one_task.sh"
 
-# all 10 tasks, PPO (sequential; resumable via .rft_done sentinels)
-ALGO=ppo \
+# all 10 tasks (sequential; resumable via .rft_done sentinels)
+ALGO=sac ONLINE_UPDATES=200000 BATCH_SIZE=8 \
 SFT_DIR="$RUNS/sft/cvae_adaptive_prior" STATS_PATH="$STATS_PATH" \
-ROLLOUT_ROOT="$RUNS/rft_ppo" \
+ROLLOUT_ROOT="$RUNS/rft_sac" \
   bash "$RELEASE/rft/run_rft_all_tasks.sh"
 ```
 
-> **RFT only supports a CVAE base.** Both `rl/sac/qwenvl_act_sac_agent.py` and
-> `rl/ppo/qwenvl_act_ppo_agent.py` build the frozen base as `QwenVLActSFTModel` regardless
-> of `args.json`, so `SFT_DIR` must point at a `cvae_*` run. A `diffusion` / `flowmatch` /
+> **RFT only supports a CVAE base.** `rl/sac/qwenvl_act_sac_agent.py` builds the frozen
+> base as `QwenVLActSFTModel` regardless of `args.json`, so `SFT_DIR` must point at a `cvae_*` run. A `diffusion` / `flowmatch` /
 > `normalizing_flow` checkpoint would load with `strict=False` into the wrong base without an
 > error. `rft/run_rft_one_task.sh` therefore reads `head_type` from `SFT_DIR/args.json` and
 > refuses anything but `cvae` (`ALLOW_NON_CVAE_BASE=1` overrides).
 
-`ALGO=sac` uses `rl/sac/configs/sac_config_libero.json` and `ALGO=ppo` uses
-`rl/ppo/configs/ppo_config_libero.json` (both: chunk 8, action/state 7,
+The launcher uses `rl/sac/configs/sac_config_libero.json` (chunk 8, action/state 7,
 `residual_scale 0.1`, `bc_weight_init 0.5`). The SAC learner defaults (actor/critic lr
 `2e-4`/`4e-4`, BC weight held for 2k updates then cosine-decayed over 20k to `0.05`,
 200k updates) match Table A6. The launcher's own defaults (`ONLINE_UPDATES=60`,
@@ -252,7 +240,7 @@ override them as in the example above for a full run. The paper's runs used thre
 actors and a five-rank learner on one eight-GPU node; this launcher uses one actor and one
 learner.
 
-Architecture, every environment variable, SAC-vs-PPO guidance and troubleshooting:
+Architecture, every environment variable and troubleshooting:
 **[`rft/README.md`](rft/README.md)**.
 
 ---
@@ -290,12 +278,11 @@ release/adaptm_libero_repro/
 │   ├── sft_one_head.sh           train one head (HEAD + DATA_ROOT + OUT_DIR)
 │   └── sft_all_heads.sh          sweep all registry heads into OUT_ROOT/<head>/, resumable
 ├── eval/
-│   ├── README.md                 eval variables, JSON schema, table options
-│   ├── eval_one_head.sh          closed-loop eval of one head → one JSON
-│   └── make_table3.py            aggregate JSONs → text / LaTeX / Markdown / JSON table
+│   ├── README.md                 eval variables, JSON schema
+│   └── eval_one_head.sh          closed-loop eval of one head → one JSON
 └── rft/
-    ├── README.md                 actor⇄learner architecture, knobs, SAC vs PPO, troubleshooting
-    ├── run_rft_one_task.sh       one task, one algorithm, 2 local GPUs
+    ├── README.md                 actor⇄learner architecture, knobs, troubleshooting
+    ├── run_rft_one_task.sh       one task, residual SAC, 2 local GPUs
     └── run_rft_all_tasks.sh      sweep over task ids, resumable via .rft_done
 ```
 

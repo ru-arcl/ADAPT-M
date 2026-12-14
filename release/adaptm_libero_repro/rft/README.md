@@ -1,16 +1,13 @@
-# RFT — Reinforcement Fine-Tuning on LIBERO-Spatial (SAC and PPO)
+# RFT — Reinforcement Fine-Tuning on LIBERO-Spatial (residual SAC)
 
 This directory drives online **reinforcement fine-tuning** of a LIBERO-Spatial SFT
 checkpoint. The VLM backbone (Qwen3-VL-2B-Instruct) and the DINOv2-small visual
 encoder stay **frozen**; so does the SFT action head. RFT only trains a small
-**residual policy** (plus critics/value head) on top of the frozen base policy.
-
-Two algorithms are exposed and share the exact same actor/learner scaffolding:
+**residual policy** (plus critics) on top of the frozen base policy.
 
 | `ALGO` | learner objective | extra networks | entry points |
 |---|---|---|---|
-| `sac` | off-policy SAC (twin-Q, TD target, entropy term, BC anchor) | 2 critics + 2 targets | `rl.sac.sac_actor` / `rl.sac.sac_learner` |
-| `ppo` | on-policy clipped surrogate (+ value loss, BC anchor) | 1 value head | `rl.ppo.ppo_actor` / `rl.ppo.ppo_learner` |
+| `sac` | off-policy chunk-level SAC (twin-Q, TD target, entropy term, BC anchor) | 2 critics + 2 targets | `rl.sac.sac_actor` / `rl.sac.sac_learner` |
 
 ---
 
@@ -26,15 +23,15 @@ without a scheduler.
   │   ACTOR      │  shard_actor_0_000000000000.pkl ─►  │   LEARNER     │
   │  (GPU 0)     │  ...one pickle per action chunk     │   (GPU 1)     │
   │              │                                      │               │
-  │ LIBERO sim   │                                      │ residual SAC/ │
-  │ (mujoco/egl) │      shared/                         │ PPO updates   │
+  │ LIBERO sim   │                                      │ residual SAC  │
+  │ (mujoco/egl) │      shared/                         │ updates       │
   │ frozen VLM + │  ◄─ latest_rl_snapshot.pt  ◄──────── │ publishes     │
   │ residual π   │     latest_rl_snapshot.pt.meta.json  │ snapshots     │
   └──────────────┘     learner_update_snapshots/        └───────────────┘
                        actor_metrics/, wandb/
 ```
 
-**Actor** (`rl/<algo>/<algo>_actor.py`, single process, `--env_num` parallel LIBERO envs):
+**Actor** (`rl/sac/sac_actor.py`, single process, `--env_num` parallel LIBERO envs):
 
 1. Builds the LIBERO env for `--libero_task_id` in `--libero_suite libero_spatial`
    (`rl/env/libero_vec_env.py`), 2 cameras (agentview + eye-in-hand), 7-D action / 7-D state.
@@ -49,12 +46,12 @@ without a scheduler.
    `--reload_interval_s` seconds) and **hot-reloads** the learner's newest residual
    policy weights. The frozen backbone is never reloaded.
 
-**Learner** (`rl/<algo>/<algo>_learner.py`, launched under `torchrun --standalone --nproc_per_node=1`):
+**Learner** (`rl/sac/sac_learner.py`, launched under `torchrun --standalone --nproc_per_node=1`):
 
 1. Polls `shards/`, waits until `--min_files_to_train` shards exist, then samples
    per-chunk batches (`--per_device_train_batch_size` chunks per step).
-2. Runs `--online_updates` gradient steps on the residual policy + critics
-   (SAC) / value head (PPO). The frozen base is used only to recompute the base
+2. Runs `--online_updates` gradient steps on the residual policy + critics.
+   The frozen base is used only to recompute the base
    action chunk and the state features.
 3. Every `--publish_interval` updates it atomically rewrites
    `shared/latest_rl_snapshot.pt` (what the actor reloads); every
@@ -87,8 +84,8 @@ additionally renders `ENV_NUM` LIBERO envs on the same device.
 If you only have one GPU, set `ACTOR_GPU=0 LEARNER_GPU=0` and shrink
 `ENV_NUM` / `BATCH_SIZE` — it works but is slower and memory-tight.
 
-> **The residual RL agents only support a CVAE base.** Both
-> `rl/sac/qwenvl_act_sac_agent.py` and `rl/ppo/qwenvl_act_ppo_agent.py` construct the
+> **The residual RL agent only supports a CVAE base.**
+> `rl/sac/qwenvl_act_sac_agent.py` constructs the
 > frozen base as `QwenVLActSFTModel` (the CVAE head) regardless of what `args.json`
 > says, and load the checkpoint with `strict=False` — so a `diffusion` / `flowmatch` / `nf`
 > SFT dir would load quietly and give a wrong base policy. `run_rft_one_task.sh` reads
@@ -108,7 +105,7 @@ If you only have one GPU, set `ACTOR_GPU=0 LEARNER_GPU=0` and shrink
 
 ## 3. Running
 
-### One task, one algorithm
+### One task
 
 ```bash
 ALGO=sac TASK_ID=0 \
@@ -124,10 +121,10 @@ actor in the background, waits 5 s, runs the learner, and waits on the learner.
 ### All 10 tasks, sequentially
 
 ```bash
-ALGO=ppo \
+ALGO=sac \
 SFT_DIR=/abs/path/to/libero_sft_run \
 STATS_PATH=/abs/path/to/libero_spatial_stats.pkl \
-ROLLOUT_ROOT=/abs/path/to/out/rft_ppo \
+ROLLOUT_ROOT=/abs/path/to/out/rft_sac \
   bash run_rft_all_tasks.sh
 ```
 
@@ -149,7 +146,7 @@ on the sweep script**.
 
 | var | default | meaning |
 |---|---|---|
-| `ALGO` | `sac` | `sac` or `ppo`; selects the module pair *and* the config flag (`--sac_config` / `--ppo_config`) |
+| `ALGO` | `sac` | RFT algorithm; `sac` is the only value (selects `rl.sac.*` and `--sac_config`) |
 | `TASK_ID` | `0` | LIBERO-Spatial task id 0..9 (`LIBERO_SPATIAL_TASKS` in `datasets/dataset_libero_spatial.py`) |
 | `TASK_IDS` | `0 1 ... 9` | sweep script only: which tasks to run |
 | `SFT_DIR` | *(required)* | SFT run dir; `args.json` is read from here (must be a **CVAE** run) |
@@ -166,7 +163,7 @@ on the sweep script**.
 | `PUBLISH_INTERVAL` / `SNAPSHOT_INTERVAL` | `15` / `30` | snapshot cadence (updates) |
 | `RELOAD_INTERVAL_S` | `15` | actor snapshot-poll throttle (seconds) |
 | `ACTOR_GPU` / `LEARNER_GPU` | `0` / `1` | `CUDA_VISIBLE_DEVICES` for each process |
-| `RFT_CONFIG` | `rl/${ALGO}/configs/${ALGO}_config_libero.json` | override the hyperparameter JSON |
+| `RFT_CONFIG` | `rl/sac/configs/sac_config_libero.json` | override the hyperparameter JSON |
 | `CONDA_ENV` / `SKIP_CONDA` | `libero-clean` / `0` | env activation control |
 | `ALLOW_NON_CVAE_BASE` | `0` | `1` bypasses the `head_type == cvae` check on `SFT_DIR/args.json` |
 | `WANDB_MODE` | `offline` | |
@@ -179,26 +176,17 @@ on the sweep script**.
 
 ---
 
-## 4. Choosing SAC vs PPO
+## 4. SAC notes
 
-- **SAC** (`rl/sac/configs/sac_config_libero.json`) is **off-policy**: shards are
-  reused across many updates, so it is far more sample-efficient — the right choice
-  when the LIBERO sim is your bottleneck (it usually is: rendering + a VLM forward
-  per step). Cost: twin critics and a TD target that is sensitive to reward scale;
-  entropy is effectively fixed here (`learn_alpha: false`, `alpha_action_init: 0.01`)
-  because a learned temperature tends to crush the residual's exploration.
-- **PPO** (`rl/ppo/configs/ppo_config_libero.json`) is **on-policy**: it only trusts
-  shards produced by (near-)current weights, so it needs a much higher rollout
-  throughput to make progress, but it has no critic-bootstrapping pathology and its
-  clipped update is very stable. Prefer it when you can afford many envs, or when
-  SAC's Q-values are visibly diverging in the learner log.
-
-Both start from the *same* frozen base and the *same* residual parameterization, so
-the comparison is apples-to-apples. Start with `sac`.
+SAC (`rl/sac/configs/sac_config_libero.json`) is **off-policy**: shards are reused
+across many updates, which matters because the LIBERO sim is usually the bottleneck
+(rendering + a VLM forward per step). The TD target is sensitive to reward scale, and
+entropy is effectively fixed here (`learn_alpha: false`, `alpha_action_init: 0.01`)
+because a learned temperature tends to crush the residual's exploration.
 
 ## 5. What the config knobs mean
 
-Both JSONs (`rl/<algo>/configs/<algo>_config_libero.json`) are LIBERO-specific:
+The JSON (`rl/sac/configs/sac_config_libero.json`) is LIBERO-specific:
 
 - **`chunk_size: 8`** — the RFT action chunk. The residual head emits
   `chunk_size * action_dim = 56` numbers; the actor executes them one env step at a
@@ -207,7 +195,7 @@ Both JSONs (`rl/<algo>/configs/<algo>_config_libero.json`) are LIBERO-specific:
   chunk is tolerated, but keep them equal.)
 - **`action_dim: 7`, `state_dim: 7`** — LIBERO's 7-DoF OSC delta action
   (x, y, z, roll, pitch, yaw, gripper) and the 7-D proprio state. RoboTwin configs
-  in the same folders use different dims; do not cross-use them.
+  in the same folder use different dims; do not cross-use them.
 - **`residual_scale: 0.1`** — the residual is `residual_scale * tanh(u)`, i.e. the RL
   policy can move each normalized action dimension by **at most ±0.1**. This is the
   trust region that keeps RFT from destroying the SFT policy. Raise it for more
@@ -218,8 +206,7 @@ Both JSONs (`rl/<algo>/configs/<algo>_config_libero.json`) are LIBERO-specific:
   `--bc_decay_steps` to `--bc_weight_min`. Together with `residual_scale` it keeps the
   composed chunk near the data while the warm-started critics are still inaccurate.
 - **`discount: 0.99`**, **`tau: 0.005`** (SAC target-net Polyak), **`num_qs: 2`**
-  (twin critics), **`clip_eps: 0.2` / `vf_coef: 0.5` / `ent_coef: 0.0`** (PPO) —
-  standard values; the SAC values match Table A6 of the paper.
+  (twin critics) — standard values that match Table A6 of the paper.
 - **`z_dim: 2048`, `image_feat_dim: 384`, `hidden_dim: 512`** — dimensions of the
   frozen features the residual/critic MLPs consume (VLM hidden, DINOv2-small feature,
   SFT head hidden). These must match the SFT checkpoint; don't touch them.

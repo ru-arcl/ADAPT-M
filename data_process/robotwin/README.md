@@ -75,8 +75,7 @@ These names are the ones `datasets/dataset_multitask.py` hard-codes as `PKL_NAME
 
 ```bash
 pip install numpy tqdm pillow opencv-python h5py filterpy loguru matplotlib ipython
-# stage [1] additionally imports tensorflow. In the two v0306/v0501 variants the import is
-# guarded by try/except; in the older _020526/_021826 variants it is a hard top-level import.
+# stage [1] additionally imports tensorflow (guarded by try/except).
 
 cd data_process/robotwin/pipeline
 python 0.filter_hdf5_by_joint_action.py                       # see --help for paths
@@ -90,8 +89,8 @@ python 3.RoboTwin_process_RFT_data_for_single_task_051226.py --process_task task
 ```
 
 `robotwin_task_infos.json` maps `task_0 … task_9` to directory names, instructions and horizons.
-Older dated variants (`_020526`, `_021826`, `_v0501`) are kept for reference. `_v0306` writes the
-3-view file name that `datasets/dataset_multitask.py` expects (`PKL_NAME_3VIEW`).
+`_v0306` writes the 3-view file name that `datasets/dataset_multitask.py` expects
+(`PKL_NAME_3VIEW`).
 
 > **Duplicated on purpose.** `pipeline/robotwin_vlm_data_version.py` and
 > `pipeline/robotwin_task_infos.json` are byte-identical copies of the same files in

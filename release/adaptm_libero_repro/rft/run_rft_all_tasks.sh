@@ -12,7 +12,7 @@
 #     bash run_rft_all_tasks.sh
 #
 #   # subset + resume (skips any task whose ROLLOUT_DIR/.rft_done exists)
-#   TASK_IDS="0 3 7" ALGO=ppo ... bash run_rft_all_tasks.sh
+#   TASK_IDS="0 3 7" ALGO=sac ... bash run_rft_all_tasks.sh
 #   FORCE=1 ...                 # ignore sentinels and re-run everything
 # Each task lands in: ${ROLLOUT_ROOT}/task${TASK_ID}/
 # =============================================================================
@@ -23,7 +23,7 @@ ONE="${SCRIPT_DIR}/run_rft_one_task.sh"
 [[ -f "${ONE}" ]] || { echo "[rft_all] ERROR: missing ${ONE}" >&2; exit 3; }
 
 ALGO="${ALGO:-sac}"
-case "${ALGO}" in sac|ppo) ;; *) echo "[rft_all] ERROR: ALGO must be sac|ppo (got '${ALGO}')" >&2; exit 2 ;; esac
+case "${ALGO}" in sac) ;; *) echo "[rft_all] ERROR: ALGO must be sac (got '${ALGO}')" >&2; exit 2 ;; esac
 
 TASK_IDS="${TASK_IDS:-0 1 2 3 4 5 6 7 8 9}"
 SFT_DIR="${SFT_DIR:?need SFT_DIR (LIBERO SFT run dir with args.json + ckpt)}"

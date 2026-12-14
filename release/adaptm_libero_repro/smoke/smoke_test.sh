@@ -287,11 +287,11 @@ fi
 # STEP 4 -- tiny residual RFT (SAC, 1 env, ~20 learner updates)
 # =============================================================================
 if want_step 4 && [[ -n "${SMOKE_HEAD_TYPE}" && "${SMOKE_HEAD_TYPE}" != "cvae" ]]; then
-  # rl/{sac,ppo}/qwenvl_act_*_agent.py hard-construct the frozen base as QwenVLActSFTModel,
+  # rl/sac/qwenvl_act_sac_agent.py hard-constructs the frozen base as QwenVLActSFTModel,
   # so rft/run_rft_one_task.sh refuses a non-CVAE SFT dir. That is correct, but it is not a
   # smoke-test failure: skip the step and say why instead of reporting a red RFT.
   banner "STEP 4 / RFT  -- SKIPPED (SMOKE_HEAD=${SMOKE_HEAD} is head_type=${SMOKE_HEAD_TYPE})"
-  info "the residual RL agents only build a CVAE base (rl/{sac,ppo}/qwenvl_act_*_agent.py);"
+  info "the residual RL agent only builds a CVAE base (rl/sac/qwenvl_act_sac_agent.py);"
   info "run_rft_one_task.sh refuses anything else. Re-run with the default"
   info "SMOKE_HEAD=cvae_no_prior to exercise step 4."
 elif want_step 4; then

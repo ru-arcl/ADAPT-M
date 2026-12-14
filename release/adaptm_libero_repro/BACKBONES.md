@@ -160,36 +160,13 @@ clearer and fails earlier, but it is a change of *selection logic only*:
 
 ---
 
-## 6. Verifying the InternVL2-8B backbone
+## 6. Running the InternVL2-8B backbone
 
-`release/_verify/verify_internvl8b_backbone.py` is a standalone smoke test: it loads the
-frozen checkpoint, checks the declared hidden size is 4096, runs one `batch_chat` forward,
-asserts the conditioning vector is `(B, 4096)` and finite, and pushes it through a
-`proj_hidden_state_4096`-shaped projection.
-
-```bash
-# transformers 4.44 env + InternVL repo on PYTHONPATH, one GPU
-conda activate RoboTwin_t44
-export PYTHONPATH=/path/to/InternVL/internvl_chat:$PYTHONPATH
-python release/_verify/verify_internvl8b_backbone.py \
-    --ckpt /path/to/internvl2_8b_checkpoint \
-    --batch 2
-```
-
-Or, driving every path from the registry:
-
-```bash
-source configs/backbones.sh
-conda activate "$(backbone_env internvl8b)"
-backbone_export_pythonpath internvl8b
-python ../_verify/verify_internvl8b_backbone.py --ckpt "$(backbone_ckpt internvl8b)" --batch 2
-```
-
-Exit status `0` = `[VERDICT] PASS`, `1` = failure with the reason printed. This is a GPU
-job, so run it on a machine with a free GPU.
-
-There is no equivalent script for `qwen3vl` — the ordinary smoke test
-(`smoke/smoke_test.sh`) already exercises that path end to end.
+The InternVL2-8B path is exercised by the real-robot server in `sim2real/`, which loads the
+frozen checkpoint through this registry (`--vlm_backbone internvl8b`, the default there).
+Run it in the transformers 4.44/4.45 env with the InternVL repo on `PYTHONPATH` (§4); see
+`sim2real/README.md` for the offline pre-flight (`sim2real/check_sim2real.py`) and the
+server commands. The `qwen3vl` path is exercised end to end by `smoke/smoke_test.sh`.
 
 ---
 
