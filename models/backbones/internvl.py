@@ -169,7 +169,7 @@ class InternVL8BBackbone(VLMBackbone):
     # ---- encode ---------------------------------------------------------
     @torch.no_grad()
     def encode(self, batch: Dict[str, Any]) -> torch.Tensor:
-        """Run ``batch_chat`` and pool the last token of the last layer.
+        """Run the ``batch_chat`` decode and pool the last token of the last layer.
 
         Returns a detached ``(B, hidden_size)`` bf16 tensor.
         """
@@ -186,13 +186,60 @@ class InternVL8BBackbone(VLMBackbone):
         if isinstance(pixel_values, torch.Tensor):
             pixel_values = pixel_values.to(device=ref.device, dtype=ref.dtype)
 
-        responses, outputs = self.model.batch_chat(
-            self.tokenizer,
-            pixel_values,
-            prompts,
-            self.generation_config,
-            batch["num_patches_list"],
-        )
+        outputs = self._generate_with_hidden_states(
+            pixel_values, list(prompts), batch["num_patches_list"])
         # hidden_states: tuple(gen_steps)[tuple(layers)] -> (B, T, D)
         cond = outputs.hidden_states[-1][-1][:, -1, :]   # (B, D)
         return cond.detach()
+
+    def _generate_with_hidden_states(self, pixel_values, prompts, num_patches_list):
+        """The query construction + ``generate`` call of the reference ``batch_chat``.
+
+        Written out here, instead of calling ``self.model.batch_chat``, because the
+        upstream InternVL ``batch_chat`` expands one ``<image>`` placeholder per sample
+        (``num_patches_list`` = one int per sample), while this pipeline feeds several
+        images per sample and needs one placeholder per image. Each entry of
+        ``num_patches_list`` may be an int (one image) or a list of per-image tile counts;
+        the k-th ``<image>`` of a prompt is replaced by the k-th image's tokens.
+        """
+        from internvl.conversation import get_conv_template
+
+        IMG_START, IMG_END, IMG_CONTEXT = "<img>", "</img>", "<IMG_CONTEXT>"
+        model, tokenizer = self.model, self.tokenizer
+        model.img_context_token_id = tokenizer.convert_tokens_to_ids(IMG_CONTEXT)
+        if len(num_patches_list) != len(prompts):
+            raise ValueError(f"num_patches_list has {len(num_patches_list)} entries for "
+                             f"{len(prompts)} prompts")
+
+        queries = []
+        for question, counts in zip(prompts, num_patches_list):
+            counts = [int(counts)] if isinstance(counts, int) else [int(c) for c in counts]
+            if pixel_values is not None and "<image>" not in question:
+                question = "<image>\n" + question
+            n_placeholders = question.count("<image>")
+            if n_placeholders != len(counts):
+                raise ValueError(f"prompt has {n_placeholders} <image> placeholder(s) but "
+                                 f"{len(counts)} image(s) in num_patches_list")
+            template = get_conv_template(model.template)
+            template.system_message = model.system_message
+            template.append_message(template.roles[0], question)
+            template.append_message(template.roles[1], None)
+            query = template.get_prompt()
+            for count in counts:
+                image_tokens = IMG_START + IMG_CONTEXT * (model.num_image_token * count) + IMG_END
+                query = query.replace("<image>", image_tokens, 1)
+            queries.append(query)
+
+        tokenizer.padding_side = "left"
+        model_inputs = tokenizer(queries, return_tensors="pt", padding=True, truncation=True)
+        device = next(model.parameters()).device
+        generation_config = dict(self.generation_config)
+        generation_config["eos_token_id"] = tokenizer.convert_tokens_to_ids(template.sep.strip())
+        return model.generate(
+            pixel_values=pixel_values,
+            input_ids=model_inputs["input_ids"].to(device),
+            attention_mask=model_inputs["attention_mask"].to(device),
+            output_hidden_states=True,
+            return_dict_in_generate=True,
+            **generation_config,
+        )

@@ -154,8 +154,10 @@ class QwenVLFlowMatchSFTModel(VLMActionModelBase):
     @torch.no_grad()
     def predict_action(self,
                        pixel_values, input_ids, attention_mask, image_grid_thw,
-                       head_image, qpos, task_id):
-        z = self._vlm_forward(pixel_values, input_ids, attention_mask, image_grid_thw)
+                       head_image, qpos, task_id, **vlm_inputs):
+        # vlm_inputs: extra backbone batch keys (internvl8b: prompts, num_patches_list).
+        z = self._vlm_forward(pixel_values, input_ids, attention_mask, image_grid_thw,
+                              **vlm_inputs)
         task_emb = self.task_embed(task_id).to(qpos.dtype)
         cond = self._build_cond(z, qpos, task_emb, head_image)
         B = qpos.shape[0]

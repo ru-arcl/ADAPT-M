@@ -5,7 +5,7 @@
 # Single source of truth mapping a task KEY -> the four things a real-robot
 # deployment needs before it can send a single command:
 #
-#   TASK_INSTRUCTION[key]  the text the VLM is conditioned on (verbatim)
+#   TASK_INSTRUCTION[key]  the instruction the VLM is conditioned on (verbatim)
 #   TASK_ID[key]           index into the model's task-embedding table
 #   TASK_VIEW_MODE[key]    1view | 3view
 #   TASK_CAMERAS[key]      comma list of camera names, IN POLICY ORDER
@@ -77,7 +77,11 @@
 # these short instructions conditions the backbone on text it never saw during
 # training, and the failure is silent: the action head still emits a plausible
 # chunk.
-#   TODO: if you deploy a checkpoint trained with `--clean_prompt 0`,
+#   With the default InternVL2-8B backbone (`--internvl_prompt robotwin`), the
+#   server builds the RoboTwin rating template itself from this instruction and
+#   the current joint state, so the short instruction below is what it needs.
+#   TODO (qwen3vl, or --internvl_prompt verbatim): if you deploy a checkpoint
+#   trained with `--clean_prompt 0`,
 #   pass the exact `ts["query"]` string from that task's pkl via
 #   run_server.sh's INSTRUCTION= (which overrides TASK=), or re-train with
 #   `--clean_prompt 1`. The pkl query template is data, not code, so it cannot

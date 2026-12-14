@@ -30,8 +30,12 @@ Usage:
         --ckpt /path/to/run/ckpt_step_0040000.pt \
         --stats_path /path/to/dataset_stats_all_task.pkl \
         --build_model 1 \
-        --qwen_path /path/to/Qwen3-VL-2B-Instruct \
+        --vlm_path /path/to/InternVL2-8B \
         --dino_path /path/to/dinov2-small
+
+    The VLM backbone defaults to InternVL2-8B (--vlm_backbone internvl8b, 4096-d
+    conditioning); pass --vlm_backbone qwen3vl for a Qwen3-VL-2B checkpoint (2048-d).
+    --qwen_path is accepted as a deprecated alias of --vlm_path.
 
 Exit code 0 = PASS, 1 = FAIL (same contract as the drop's top-level check_local.py).
 """
@@ -85,9 +89,12 @@ ROUNDTRIP_TOL_RAD = 1e-4
 CLAMP_TEST_MARGIN_RAW = 10000
 
 # VLM conditioning width per backbone registry key. Source: models/detr/modeling_action_head.py
-# (proj_hidden_state_2048 / proj_hidden_state_4096, DEFAULT_VLM_HIDDEN_SIZE=2048) and
-# models/backbones/: qwen3vl = Qwen3-VL-2B (2048), internvl8b = InternVL2-8B/InternLM2-7B (4096).
-VLM_HIDDEN_SIZES = {"qwen3vl": 2048, "internvl8b": 4096}
+# (proj_hidden_state_2048 / proj_hidden_state_4096) and models/backbones/:
+# internvl8b = InternVL2-8B/InternLM2-7B (4096), qwen3vl = Qwen3-VL-2B (2048).
+VLM_HIDDEN_SIZES = {"internvl8b": 4096, "qwen3vl": 2048}
+
+# The deployment's default backbone (sim2real/adaptm_policy.py DEFAULT_VLM_BACKBONE).
+DEFAULT_VLM_BACKBONE = "internvl8b"
 
 # DINOv2 hidden widths (HF facebook/dinov2-{small,base,large}). models/dino_backbone.py reads
 # the real value off the loaded backbone at runtime, so this table only EXPLAINS an observed
@@ -856,6 +863,19 @@ def section_4_ckpt(rep, ckpt_path, train_args, opts):
         return
     head_type = _head_type(train_args)
 
+    # The backbone the deployment will build (--vlm_backbone) vs the one args.json records.
+    recorded = train_args.get("vlm_backbone")
+    if recorded in (None, ""):
+        rep.warn(f"args.json records no vlm_backbone; the deployment will build "
+                 f"--vlm_backbone {opts.vlm_backbone} ({VLM_HIDDEN_SIZES[opts.vlm_backbone]}-d). "
+                 f"Make sure that is the backbone this checkpoint was trained with.")
+    else:
+        rep.expect(str(recorded) == opts.vlm_backbone,
+                   f"vlm_backbone = {recorded} (args.json) matches --vlm_backbone",
+                   f"args.json has vlm_backbone={recorded!r} but --vlm_backbone is "
+                   f"{opts.vlm_backbone!r}: AdaptMPolicy refuses this; deploy with "
+                   f"--vlm_backbone {recorded}")
+
     # "Unexpected key" check that needs no backbones: every top-level prefix must belong to
     # the wrapper this head_type builds.
     allowed = HEAD_TOP_PREFIXES.get(head_type, set())
@@ -973,7 +993,8 @@ def section_4_ckpt(rep, ckpt_path, train_args, opts):
         cond = _shape_of(sd, "cond_proj.0.weight")
         n_cam = len(_camera_names(train_args))
         if cond is not None and {"state_dim", "task_emb_dim"} <= set(train_args):
-            vlm_hidden = VLM_HIDDEN_SIZES.get(str(train_args.get("vlm_backbone", "qwen3vl")))
+            vlm_hidden = VLM_HIDDEN_SIZES.get(
+                str(train_args.get("vlm_backbone") or opts.vlm_backbone))
             rest = cond[1] - int(train_args["state_dim"]) - int(train_args["task_emb_dim"])
             hit = (vlm_hidden is not None
                    and any(rest - vlm_hidden == d * n_cam for d in DINOV2_HIDDEN_SIZES))
@@ -988,10 +1009,10 @@ def section_4_ckpt(rep, ckpt_path, train_args, opts):
 
     # ---- optional: rebuild the policy for real (needs the frozen backbones on disk) -----
     if not opts.build_model:
-        rep.skip("real state_dict diff not run: pass --build_model 1 --qwen_path ... --dino_path ... "
+        rep.skip("real state_dict diff not run: pass --build_model 1 --vlm_path ... --dino_path ... "
                  "to instantiate AdaptMPolicy on CPU and let it do the strict key check")
         return
-    for label, path in (("--qwen_path", opts.qwen_path), ("--dino_path", opts.dino_path),
+    for label, path in (("--vlm_path", opts.vlm_path), ("--dino_path", opts.dino_path),
                         ("--stats_path", opts.stats_path)):
         if not path or not Path(path).exists():
             rep.skip(f"--build_model 1 needs an existing {label}; skipping the real state_dict diff")
@@ -1005,7 +1026,8 @@ def section_4_ckpt(rep, ckpt_path, train_args, opts):
     try:
         policy = AdaptMPolicy(
             ckpt_path=str(ckpt_path),
-            qwen_path=str(opts.qwen_path),
+            vlm_path=str(opts.vlm_path),
+            vlm_backbone=opts.vlm_backbone,
             dino_path=str(opts.dino_path),
             stats_path=str(opts.stats_path),
             args_path=str(opts.args_path) if opts.args_path else None,
@@ -1136,12 +1158,23 @@ def parse_args():
                    help="training args.json; default <ckpt dir>/args.json")
     p.add_argument("--stats_path", default=None,
                    help="dataset stats pickle. Enables section 5.")
-    p.add_argument("--qwen_path", default=None, help="frozen VLM dir (only for --build_model 1)")
+    p.add_argument("--vlm_backbone", default=DEFAULT_VLM_BACKBONE, choices=sorted(VLM_HIDDEN_SIZES),
+                   help="backbone the deployment builds (default internvl8b = InternVL2-8B, "
+                        "4096-d; qwen3vl = Qwen3-VL-2B, 2048-d). Checked against args.json.")
+    p.add_argument("--vlm_path", default=None,
+                   help="frozen VLM backbone dir (only for --build_model 1)")
+    p.add_argument("--qwen_path", default=None, help="deprecated alias of --vlm_path")
     p.add_argument("--dino_path", default=None, help="frozen DINOv2 dir (only for --build_model 1)")
     p.add_argument("--build_model", type=int, default=0, choices=[0, 1],
                    help="1: also rebuild the policy on CPU and let AdaptMPolicy run its strict "
                         "state-dict check (slow, needs the backbones on disk)")
-    return p.parse_args()
+    opts = p.parse_args()
+    if opts.qwen_path:
+        if opts.vlm_path and opts.vlm_path != opts.qwen_path:
+            p.error("--vlm_path and its deprecated alias --qwen_path disagree")
+        print("[warn] --qwen_path is deprecated; use --vlm_path")
+        opts.vlm_path = opts.vlm_path or opts.qwen_path
+    return opts
 
 
 def main():
@@ -1177,6 +1210,7 @@ def main():
     print(f"[check] ckpt         : {ckpt_path}")
     print(f"[check] args.json    : {args_path if train_args is not None else None}")
     print(f"[check] stats        : {stats_path}")
+    print(f"[check] vlm_backbone : {opts.vlm_backbone} ({VLM_HIDDEN_SIZES[opts.vlm_backbone]}-d)")
 
     section_1_parse(rep)
     section_2_units(rep)

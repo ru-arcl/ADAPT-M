@@ -28,7 +28,7 @@ Two processes on two hosts, coupled by one ZMQ REQ/REP socket:
   sim2real/piper_client.py                       sim2real/action_server.py
     RealSense frames ─┐                            │
     PiPER joint state ┴─► msgpack REQ ────────────►│ AdaptMPolicy.predict()
-                                                   │   Qwen3-VL-2B  (frozen)
+                                                   │   InternVL2-8B (frozen)
                                                    │   DINOv2-small (frozen)
                                                    │   CVAE / diffusion / flow-matching
                                                    │   / normalizing-flow head
@@ -42,6 +42,17 @@ Two processes on two hosts, coupled by one ZMQ REQ/REP socket:
   new rig, and it is the part you can test with `numpy` alone.
 * **The policy is stateless.** Every request is an independent forward pass on the current
   timestep. There is no history buffer, so a dropped frame costs one step, not an episode.
+
+**VLM backbone.** The default is **InternVL2-8B** (`--vlm_backbone internvl8b`, `VLM_BACKBONE`
+in `run_server.sh`). On the server, each frame is converted to RGB and tiled into 448×448
+tiles (InternVL dynamic tiling, at most three tiles per image plus a thumbnail when there is
+more than one; a 4:3 frame is a single tile), and the prompt is the RoboTwin rating template
+built from the instruction and the current joint state, with one `<image>` per camera in the
+order head, left, right. **Qwen3-VL-2B** is the optional alternative
+(`--vlm_backbone qwen3vl`): the instruction goes through the Qwen chat template with the
+un-resized frames. A checkpoint whose `args.json` records `vlm_backbone` must be deployed with
+that backbone; the server refuses a mismatch. `--vlm_path` / `VLM_PATH` is the frozen backbone
+directory (`--qwen_path` / `QWEN_PATH` still work as deprecated aliases).
 
 ## 2. Files
 
@@ -71,6 +82,13 @@ pip install piper_sdk        # AgileX; see the vendor's instructions for your CA
 
 The robot host needs **no** torch, no transformers, and no checkpoint.
 
+For the default InternVL2-8B backbone the server env also needs the InternVL modeling code,
+which is not vendored here and not shipped inside the checkpoint: put the InternVL repo's
+`internvl_chat/` directory on `PYTHONPATH` (`run_server.sh` does this when `INTERNVL_CODE` is
+set), and use a `transformers` version that code supports (4.44/4.45; it does not run on the
+4.57 that Qwen3-VL needs) — see `release/adaptm_libero_repro/BACKBONES.md` §3–4. A
+Qwen3-VL-2B checkpoint runs in the main env.
+
 ## 4. The commissioning ladder
 
 Do not skip a rung. Each one fails loudly and cheaply if something is wrong.
@@ -93,8 +111,10 @@ python sim2real/check_sim2real.py \
 # thorough: also instantiate the model and diff the key sets (needs the frozen backbones)
 python sim2real/check_sim2real.py \
     --ckpt /runs/<task>/ckpt_best.pt --stats_path /data/<your>_stats.pkl \
-    --build_model 1 --qwen_path /ckpts/Qwen3-VL-2B-Instruct --dino_path /ckpts/dinov2-small
+    --build_model 1 --vlm_path /ckpts/InternVL2-8B --dino_path /ckpts/dinov2-small
 ```
+Both forms take `--vlm_backbone` (default `internvl8b`, 4096-d conditioning; `qwen3vl` for a
+Qwen3-VL-2B checkpoint, 2048-d) and fail if `args.json` records a different backbone.
 This is the check that catches the failure mode that produces a *confidently wrong* robot:
 a checkpoint rebuilt with the wrong latent prior loads under `strict=False` into a randomly
 initialized prior and produces plausible-looking garbage.
@@ -110,8 +130,10 @@ which raises on any unexpected key or any missing trainable parameter.
 **Rung 2 — the server, from any host, no robot.**
 ```bash
 # GPU host
-CKPT=/runs/<task>/ckpt_best.pt QWEN_PATH=... DINO_PATH=... STATS_PATH=... \
+CKPT=/runs/<task>/ckpt_best.pt VLM_PATH=/ckpts/InternVL2-8B \
+INTERNVL_CODE=/path/to/InternVL/internvl_chat DINO_PATH=... STATS_PATH=... \
 TASK=task_3_handover_mic bash sim2real/run_server.sh
+# (Qwen3-VL-2B checkpoint: VLM_BACKBONE=qwen3vl VLM_PATH=/ckpts/Qwen3-VL-2B-Instruct ...)
 
 # anywhere
 python -m sim2real.test_client --server_address tcp://<gpu-host>:5600 \
@@ -124,7 +146,10 @@ recorded rollout), one per camera, named after the camera. Without it the test v
 swing.
 
 `--deterministic` (server) and `--expect_deterministic` (test client) apply to the **CVAE**
-head only: it swaps the latent draw for the prior mean. The `diffusion` / `flowmatch` / `nf`
+head only: it swaps the latent draw for the prior mean. With InternVL2-8B the conditioning
+vector is read off a short sampled decode, so `--deterministic 1` also re-seeds the RNG
+(`--seed`, default 0) before every request; identical observations then give identical
+chunks. The `diffusion` / `flowmatch` / `nf`
 heads sample on every call and cannot be pinned, so the server logs that `--deterministic` is
 a no-op and `test_client.py` skips its repeatability check — its `--expect_deterministic -1`
 default reads `head_type` back off the wire. Forcing `--expect_deterministic 1` on one of

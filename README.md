@@ -41,7 +41,8 @@ This repository contains:
   normalizing flow), driven from `release/adaptm_libero_repro/`;
 * chunk-level residual reinforcement fine-tuning (RFT) with SAC and PPO interfaces;
 * LIBERO and RoboTwin2.0 data-processing pipelines;
-* `sim2real/`: an action server and client for deploying a checkpoint on AgileX PiPER arms.
+* `sim2real/`: an action server and client for deploying a checkpoint on AgileX PiPER arms
+  (InternVL2-8B backbone by default, Qwen3-VL-2B optional).
 
 The LIBERO-Spatial launchers use the light **Qwen3-VL-2B** backbone, so one or two GPUs are
 enough. The examples and driver scripts use the paper's SFT defaults (project-page appendix,
@@ -121,7 +122,8 @@ Without `flash-attn`, pass `--attn_implementation sdpa` (the launchers expose
 `release/adaptm_libero_repro/BACKBONES.md`.
 
 **Deployment env:** `sim2real/` needs `pyzmq` + `msgpack` on the GPU host and a separate,
-model-free env on the robot host — see `sim2real/README.md` §3.
+model-free env on the robot host. Its default InternVL2-8B backbone runs in the InternVL env
+above — see `sim2real/README.md` §3.
 
 ---
 
@@ -210,7 +212,7 @@ Two processes, two hosts, one ZMQ REQ/REP socket:
   sim2real/piper_client.py                       sim2real/action_server.py
     RealSense frames ─┐                            │
     PiPER joint state ┴─► msgpack REQ ────────────►│ AdaptMPolicy.predict()
-                                                   │   frozen Qwen3-VL-2B + DINOv2-small
+                                                   │   frozen InternVL2-8B + DINOv2-small
                                                    │   + CVAE / diffusion / flow-matching
                                                    │     / normalizing-flow head
     arms ◄── robotwin_piper_utils ◄── msgpack REP ─┘   -> (chunk_size, action_dim)
@@ -220,6 +222,12 @@ The **server speaks simulator units only** — radians, gripper normalized to `[
 are **absolute joint targets, never deltas** — and knows nothing about the PiPER. The
 **client owns the sim→real conversion** and every safety limiter, so the unit layer can be
 tested with numpy alone.
+
+The VLM backbone defaults to **InternVL2-8B** (`VLM_BACKBONE=internvl8b`): frames are tiled
+into 448×448 tiles (at most three per image) and the prompt is the RoboTwin rating template
+built from the instruction and the joint state. `VLM_BACKBONE=qwen3vl` serves a Qwen3-VL-2B
+checkpoint instead. A checkpoint whose `args.json` records `vlm_backbone` must be served with
+that backbone.
 
 The policy is **stateless**: one observation in, one `chunk_size`-step chunk out, no history
 buffer. The client decides how much of each chunk to execute open-loop (`CHUNK_HORIZON`,
@@ -247,9 +255,11 @@ python sim2real/robotwin_piper_utils.py   # rad -> ticks -> rad round-trip + gri
 ### 6.3 Running it
 
 ```bash
-# GPU host
-CKPT=/runs/<task>/ckpt_best.pt QWEN_PATH=... DINO_PATH=... STATS_PATH=... \
+# GPU host (InternVL2-8B; the InternVL repo's internvl_chat/ goes on PYTHONPATH)
+CKPT=/runs/<task>/ckpt_best.pt VLM_PATH=/path/to/InternVL2-8B \
+INTERNVL_CODE=/path/to/InternVL/internvl_chat DINO_PATH=... STATS_PATH=... \
 TASK=task_3_handover_mic  bash sim2real/run_server.sh
+# Qwen3-VL-2B checkpoint: VLM_BACKBONE=qwen3vl VLM_PATH=$REPO/ckpts/Qwen3-VL-2B-Instruct ...
 
 # any host — checks the wire and the policy with no robot attached
 python -m sim2real.test_client --server_address tcp://<gpu-host>:5600 \
@@ -274,7 +284,7 @@ Before any of that, run the offline pre-flight:
 
 ```bash
 python sim2real/check_sim2real.py --ckpt /runs/<task>/ckpt_best.pt --stats_path ... \
-    --build_model 1 --qwen_path ... --dino_path ...
+    --build_model 1 --vlm_path /path/to/InternVL2-8B --dino_path ...
 ```
 
 It diffs the checkpoint's key set against a freshly built model (drop `--build_model 1` for
@@ -325,9 +335,10 @@ gripper calibration and the control rate must be checked on each new rig; `sim2r
 
 Known limits of this release:
 
-* The InternVL2-8B backbone interface loads the checkpoint (config, tokenizer, weight shapes
-  are checked by `release/_verify/verify_internvl8b_backbone.py`), but `sft/train_sft.py` can
-  only train with `qwen3vl`.
+* The InternVL2-8B backbone is supported for inference (`sim2real/` serves it by default, and
+  `release/_verify/verify_internvl8b_backbone.py` checks the frozen checkpoint loads), but
+  `sft/train_sft.py` can only train with `qwen3vl`, so this release cannot itself produce an
+  InternVL2-8B checkpoint in the format `sim2real/` loads (`trainable_state` + `args.json`).
 * The RoboTwin2.0 path has no wrapper scripts; see
   `release/adaptm_libero_repro/README_robotwin.md`. The RoboTwin2.0 data and the simulator
   are not bundled, and the RoboTwin2.0 RFT actors need an env-builder module that is not

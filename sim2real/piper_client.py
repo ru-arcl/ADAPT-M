@@ -590,12 +590,12 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p.add_argument("--capture_width", type=int, default=640, help="RealSense color stream width")
     p.add_argument("--capture_height", type=int, default=480, help="RealSense color stream height")
     p.add_argument("--camera_fps", type=int, default=30, help="RealSense color stream FPS")
-    p.add_argument("--send_width", type=int, default=0,
-                   help="0 = send frames at capture resolution. Resizing to the policy's training "
-                        "size belongs on the server (--render_width/--render_height); this is a "
-                        "bandwidth knob only.")
-    p.add_argument("--send_height", type=int, default=0)
-    p.add_argument("--jpeg_quality", type=int, default=90)
+    p.add_argument("--send_width", type=int, default=320,
+                   help="frames are resized to send_width x send_height (cv2 INTER_AREA) before "
+                        "JPEG encoding; default 320x240. 0 = send at capture resolution. Resizing "
+                        "to a training size belongs on the server (--render_width/--render_height).")
+    p.add_argument("--send_height", type=int, default=240)
+    p.add_argument("--jpeg_quality", type=int, default=85)
 
     p.add_argument("--arms", choices=["left", "right", "both"], default="both",
                    help="which arms are DRIVEN. A 14-d state is always read from both arms.")

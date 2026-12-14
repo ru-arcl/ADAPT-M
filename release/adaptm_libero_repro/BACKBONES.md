@@ -7,8 +7,9 @@ token**, detached. That single seam is what makes the VLM backbone swappable.
 * **`qwen3vl` — Qwen3-VL-2B-Instruct, frozen. This is the default and the backbone of the
   paper's controlled action-head comparison (Table 3).** Small (~2 B), one conda env, no
   extra PYTHONPATH. If you only run the LIBERO-Spatial launchers, stop reading after §2.
-* **`internvl8b` — InternVL2-8B, frozen. An alternative backbone, offered for
-  larger-backbone experiments.** The LIBERO-Spatial launchers do not need it.
+* **`internvl8b` — InternVL2-8B, frozen. The backbone of the paper's full pipeline and the
+  default of the real-robot deployment code (`sim2real/`).** The LIBERO-Spatial launchers do
+  not need it.
 
 The registry lives in [`configs/backbones.sh`](configs/backbones.sh); run
 `bash configs/backbones.sh` to print it.
@@ -25,7 +26,7 @@ the projection choice, the head, the training loop — is written against this c
 | 1 | **load frozen** — build the model in bf16, `.eval()`, `requires_grad_(False)` | `Qwen3VLForConditionalGeneration.from_pretrained(...)` (ships inside `transformers`) | `InternVLChatModel.from_pretrained(...)` (ships in the **InternVL repo**, not in `transformers`) |
 | 2 | **declared hidden size** — the width of the conditioning vector, known *before* any forward pass | `config.text_config.hidden_size` = **2048** | `config.llm_config.hidden_size` = **4096** |
 | 3 | **preprocess** — images + instruction → model inputs | `AutoProcessor` chat template, native resolution | `AutoTokenizer` + pre-tiled 448×448 patches, `<image>` prompt, `num_patches_list` |
-| 4 | **conditioning forward** — `(images, prompts) -> (B, hidden)`, `float`, **detached** | `out = qwen(..., output_hidden_states=True)`; `out.hidden_states[-1]`, take the last non-pad token → `(B, 2048)`, `.detach()` | `responses, outputs = model.batch_chat(tokenizer, pixel_values, prompts, gen_cfg, num_patches_list=...)`; `outputs.hidden_states[-1][-1][:, -1, :]` → `(B, 4096)`, `.detach()` |
+| 4 | **conditioning forward** — `(images, prompts) -> (B, hidden)`, `float`, **detached** | `out = qwen(..., output_hidden_states=True)`; `out.hidden_states[-1]`, take the last non-pad token → `(B, 2048)`, `.detach()` | the `batch_chat` decode (chat template, one `<image>` placeholder per image expanded to its tiles, `generate(..., output_hidden_states=True)`); `outputs.hidden_states[-1][-1][:, -1, :]` → `(B, 4096)`, `.detach()` |
 
 The `.detach()` is part of the contract: the VLM is frozen in every configuration in this
 repo, and no gradient ever flows back into it.

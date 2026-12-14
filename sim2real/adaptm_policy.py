@@ -18,17 +18,33 @@ Units (see sim2real/robotwin_piper_utils.py for the conversion to PiPER control 
   model / sim space = joint angles in RADIANS, gripper NORMALIZED [0, 1].
   Actions are ABSOLUTE joint targets, never deltas.
 
+VLM backbone (--vlm_backbone):
+  internvl8b (default)  InternVL2-8B, frozen. Each frame is tiled into 448x448 tiles
+                        (InternVL dynamic tiling, at most --internvl_max_tiles tiles plus a
+                        thumbnail when there is more than one tile; ImageNet normalization),
+                        and the prompt is the RoboTwin rating template built from the
+                        instruction and the current joint state (--internvl_prompt robotwin).
+                        Needs the InternVL repo on PYTHONPATH and a transformers version the
+                        InternVL modeling code supports (see models/backbones/internvl.py).
+  qwen3vl               Qwen3-VL-2B-Instruct, frozen: AutoProcessor chat template on the
+                        un-resized frames, instruction used verbatim.
+  A checkpoint whose args.json records `vlm_backbone` must be deployed with that backbone.
+
 Usage:
     # one-shot smoke prediction (no robot, no server, needs a GPU + the backbones)
     python -m sim2real.adaptm_policy \
         --ckpt /path/to/run/ckpt_step_0040000.pt \
-        --qwen_path /path/to/Qwen3-VL-2B-Instruct \
+        --vlm_path /path/to/InternVL2-8B \
         --dino_path /path/to/dinov2-small \
         --stats_path /path/to/dataset_stats_all_task.pkl \
-        --image /tmp/head.jpg \
+        --image /tmp/head.jpg --image /tmp/left.jpg --image /tmp/right.jpg \
         --instruction "Use one arm to pick up the metal head microphone and give it to the other." \
         --state "0,0,0,0,0,0,0,0,0,0,0,0,0,0" \
         --task_id 0
+
+    # Qwen3-VL-2B checkpoint instead
+    python -m sim2real.adaptm_policy --vlm_backbone qwen3vl \
+        --vlm_path /path/to/Qwen3-VL-2B-Instruct ...
 """
 
 import argparse
@@ -63,6 +79,44 @@ NORM_EPS = 1e-6
 
 # sft/train_sft.py --head_image_size default. Only used when args.json predates the flag.
 DEFAULT_HEAD_IMAGE_SIZE = 224
+
+# VLM backbones this loader can deploy (registry keys of models/backbones/registry.py).
+# The default is InternVL2-8B; Qwen3-VL-2B is the optional alternative.
+VLM_BACKBONES = ("internvl8b", "qwen3vl")
+DEFAULT_VLM_BACKBONE = "internvl8b"
+
+# InternVL2-8B image input: 448x448 tiles (config force_image_size=448), ImageNet
+# normalization, bicubic resize, dynamic tiling with a thumbnail, at most 3 tiles per image.
+INTERNVL_IMAGE_SIZE = 448
+INTERNVL_MAX_TILES = 3
+IMAGENET_MEAN = (0.485, 0.456, 0.406)
+IMAGENET_STD = (0.229, 0.224, 0.225)
+
+# --internvl_prompt choices. "robotwin": the RoboTwin rating template below, built from the
+# instruction and the current joint state. "verbatim": the instruction string as given
+# (one "<image>\n" per camera is prepended when it carries no placeholder).
+INTERNVL_PROMPTS = ("robotwin", "verbatim")
+DEFAULT_INTERNVL_PROMPT = "robotwin"
+
+# RoboTwin rating template (data_process/robotwin/pipeline: `prompt` + `position_prompt`),
+# followed by the action question. The joint state is written as integers: arm joints in
+# radians x 300, the two grippers ([0, 1]) x 999, truncated toward zero.
+ROBOTWIN_RATING_PROMPT = (
+    "Based on whether the robot arm's gripper successfully grasps the object and the distance "
+    "between the robot arm's endpoint and the target position in the image, provide a "
+    "comprehensive rating, where a higher score indicates better task completion (max score {}). "
+    "Please rate the completion of the robot arm with gripper follows instruction: {}"
+)
+ROBOTWIN_POSITION_PROMPT = (
+    "The current position state of the robotic arm's end and gripper is as follows: "
+    "{{left arm end state: {}, {}, {}, {}, {}, {}, {}, right arm end state: {}, {}, {}, {}, {}, "
+    "{}, {}}}."
+)
+ROBOTWIN_ACTION_PROMPT = "What action should the robot take to get better completion of instruction: {}?"
+ROBOTWIN_MAX_SCORE = 900
+ROBOTWIN_JOINT_SCALE = 300
+ROBOTWIN_GRIPPER_SCALE = 999
+ROBOTWIN_GRIPPER_DIMS = (6, 13)
 
 # Keys the norm-stats pickle must carry for any head.
 REQUIRED_STATS_KEYS = ("action_mean", "action_std", "qjoint_mean", "qjoint_std")
@@ -276,6 +330,133 @@ def resolve_camera_names(train_args: dict):
     raise ValueError(f"unknown view_mode {view_mode!r} in args.json (expected 1view/3view)")
 
 
+def resolve_vlm_backbone(train_args: dict, requested: str) -> str:
+    """The backbone to build: `requested`, which must agree with args.json when it records one."""
+    requested = str(requested)
+    if requested not in VLM_BACKBONES:
+        raise ValueError(f"unknown vlm_backbone {requested!r}; expected one of {list(VLM_BACKBONES)}")
+    recorded = train_args.get("vlm_backbone")
+    if recorded not in (None, "") and str(recorded) != requested:
+        raise ValueError(
+            f"this checkpoint was trained with vlm_backbone={recorded!r} (args.json) but "
+            f"vlm_backbone={requested!r} was requested. The action head's input projection and "
+            f"its conditioning are backbone-specific; pass --vlm_backbone {recorded} and the "
+            f"matching --vlm_path."
+        )
+    return requested
+
+
+# --------------------------------------------------------------------------------------
+# InternVL2-8B input: prompt + 448x448 tiles
+# --------------------------------------------------------------------------------------
+
+def format_state_for_prompt(state):
+    """14-d raw joint state -> the integers written into the RoboTwin rating prompt."""
+    state = np.asarray(state, dtype=np.float32).reshape(-1)
+    if state.shape[0] != 14:
+        raise ValueError(f"the RoboTwin prompt needs a 14-dim bimanual state, got {state.shape[0]}")
+    return [int(float(v) * (ROBOTWIN_GRIPPER_SCALE if i in ROBOTWIN_GRIPPER_DIMS
+                            else ROBOTWIN_JOINT_SCALE))
+            for i, v in enumerate(state)]
+
+
+def build_robotwin_prompt(instruction: str, state, num_images: int) -> str:
+    """The InternVL prompt: one <image> line per camera, rating template, state, question."""
+    return ("<image>\n" * int(num_images)
+            + ROBOTWIN_RATING_PROMPT.format(ROBOTWIN_MAX_SCORE, instruction)
+            + "\n"
+            + ROBOTWIN_POSITION_PROMPT.format(*format_state_for_prompt(state))
+            + " "
+            + ROBOTWIN_ACTION_PROMPT.format(instruction))
+
+
+def _find_closest_aspect_ratio(aspect_ratio, target_ratios, width, height, image_size):
+    best_ratio_diff = float("inf")
+    best_ratio = (1, 1)
+    area = width * height
+    for ratio in target_ratios:
+        target_aspect_ratio = ratio[0] / ratio[1]
+        ratio_diff = abs(aspect_ratio - target_aspect_ratio)
+        if ratio_diff < best_ratio_diff:
+            best_ratio_diff = ratio_diff
+            best_ratio = ratio
+        elif ratio_diff == best_ratio_diff:
+            if area > 0.5 * image_size * image_size * ratio[0] * ratio[1]:
+                best_ratio = ratio
+    return best_ratio
+
+
+def dynamic_preprocess(image, min_num=1, max_num=INTERNVL_MAX_TILES,
+                       image_size=INTERNVL_IMAGE_SIZE, use_thumbnail=True):
+    """InternVL dynamic tiling (internvl/train/dataset.py::dynamic_preprocess).
+
+    Picks the tile grid (i x j, min_num <= i*j <= max_num) whose aspect ratio is closest to the
+    image's, resizes the image to that grid and cuts it into image_size x image_size tiles;
+    with use_thumbnail and more than one tile, a whole-image thumbnail is appended. A 4:3
+    camera frame (640x480, 320x240) gives a single tile.
+    """
+    orig_width, orig_height = image.size
+    aspect_ratio = orig_width / orig_height
+    target_ratios = set(
+        (i, j) for n in range(min_num, max_num + 1) for i in range(1, n + 1)
+        for j in range(1, n + 1) if min_num <= i * j <= max_num)
+    target_ratios = sorted(target_ratios, key=lambda x: x[0] * x[1])
+    target_aspect_ratio = _find_closest_aspect_ratio(
+        aspect_ratio, target_ratios, orig_width, orig_height, image_size)
+    target_width = image_size * target_aspect_ratio[0]
+    target_height = image_size * target_aspect_ratio[1]
+    blocks = target_aspect_ratio[0] * target_aspect_ratio[1]
+    resized_img = image.resize((target_width, target_height))
+    tiles = []
+    for i in range(blocks):
+        box = ((i % (target_width // image_size)) * image_size,
+               (i // (target_width // image_size)) * image_size,
+               ((i % (target_width // image_size)) + 1) * image_size,
+               ((i // (target_width // image_size)) + 1) * image_size)
+        tiles.append(resized_img.crop(box))
+    if use_thumbnail and len(tiles) != 1:
+        tiles.append(image.resize((image_size, image_size)))
+    return tiles
+
+
+# --------------------------------------------------------------------------------------
+# Shared CLI flags for the VLM backbone (adaptm_policy.py and action_server.py)
+# --------------------------------------------------------------------------------------
+
+def add_vlm_cli_args(ap):
+    ap.add_argument("--vlm_path", default=None,
+                    help="frozen VLM backbone dir, e.g. /path/to/InternVL2-8B "
+                         "(or /path/to/Qwen3-VL-2B-Instruct with --vlm_backbone qwen3vl)")
+    ap.add_argument("--qwen_path", default=None,
+                    help="deprecated alias of --vlm_path, kept so older commands still run")
+    ap.add_argument("--vlm_backbone", default=DEFAULT_VLM_BACKBONE, choices=VLM_BACKBONES,
+                    help="frozen VLM backbone (default internvl8b = InternVL2-8B; qwen3vl = "
+                         "Qwen3-VL-2B). Must match args.json's vlm_backbone when it records one.")
+    ap.add_argument("--internvl_max_tiles", type=int, default=INTERNVL_MAX_TILES,
+                    help="internvl8b only: max 448x448 tiles per image for dynamic tiling")
+    ap.add_argument("--internvl_prompt", default=DEFAULT_INTERNVL_PROMPT, choices=INTERNVL_PROMPTS,
+                    help="internvl8b only: 'robotwin' builds the RoboTwin rating prompt from "
+                         "--instruction and the joint state; 'verbatim' sends --instruction as is")
+    ap.add_argument("--seed", type=int, default=0,
+                    help="internvl8b + CVAE + deterministic=1: the RNG seed set before every "
+                         "request, so the sampled VLM decode repeats on identical observations")
+
+
+def resolve_vlm_cli_args(ap, args):
+    """Fold the deprecated --qwen_path into --vlm_path; error if neither is given."""
+    if args.qwen_path:
+        if args.vlm_path and args.vlm_path != args.qwen_path:
+            ap.error("--vlm_path and its deprecated alias --qwen_path disagree; pass --vlm_path only")
+        print("[warn] --qwen_path is deprecated; use --vlm_path", flush=True)
+        args.vlm_path = args.vlm_path or args.qwen_path
+    if not args.vlm_path:
+        ap.error("--vlm_path is required: the frozen VLM backbone dir "
+                 "(InternVL2-8B by default, Qwen3-VL-2B-Instruct with --vlm_backbone qwen3vl)")
+    if args.internvl_max_tiles < 1:
+        ap.error("--internvl_max_tiles must be >= 1")
+    return args
+
+
 def load_norm_stats(stats_path, need_range: bool) -> dict:
     """Load the dataset stats pickle and validate it.
 
@@ -340,15 +521,31 @@ def prior_mean_instead_of_sample():
 class AdaptMPolicy:
     """A loaded ADAPT-M checkpoint: observation -> denormalized action chunk."""
 
-    def __init__(self, ckpt_path, qwen_path, dino_path, stats_path,
+    def __init__(self, ckpt_path, vlm_path=None, dino_path=None, stats_path=None,
                  args_path=None,
                  device="cuda",
                  attn_implementation="sdpa",
                  deterministic=True,
-                 clip_action=True):
+                 clip_action=True,
+                 vlm_backbone=DEFAULT_VLM_BACKBONE,
+                 qwen_path=None,
+                 internvl_max_tiles=INTERNVL_MAX_TILES,
+                 internvl_prompt=DEFAULT_INTERNVL_PROMPT,
+                 seed=0):
         import torch
         import torchvision.transforms as T_v
-        from transformers import AutoProcessor
+
+        # qwen_path: deprecated alias of vlm_path.
+        if vlm_path and qwen_path and str(vlm_path) != str(qwen_path):
+            raise ValueError("vlm_path and its deprecated alias qwen_path disagree")
+        vlm_path = vlm_path or qwen_path
+        for name, value in (("vlm_path", vlm_path), ("dino_path", dino_path),
+                            ("stats_path", stats_path)):
+            if not value:
+                raise ValueError(f"AdaptMPolicy needs {name}")
+        if internvl_prompt not in INTERNVL_PROMPTS:
+            raise ValueError(f"internvl_prompt must be one of {INTERNVL_PROMPTS}, "
+                             f"got {internvl_prompt!r}")
 
         self._torch = torch
         self.ckpt_path = str(ckpt_path)
@@ -356,6 +553,9 @@ class AdaptMPolicy:
         self.device = str(device)
         self.deterministic = bool(deterministic)
         self.clip_action = bool(clip_action)
+        self.internvl_max_tiles = int(internvl_max_tiles)
+        self.internvl_prompt = str(internvl_prompt)
+        self.seed = int(seed)
 
         self.train_args = load_train_args(ckpt_path, args_path)
         if "head_type" not in self.train_args:
@@ -367,20 +567,26 @@ class AdaptMPolicy:
         self._head_type = str(self.train_args["head_type"])
         self._camera_names = resolve_camera_names(self.train_args)
         self.head_image_size = int(self.train_args.get("head_image_size", DEFAULT_HEAD_IMAGE_SIZE))
+        self.vlm_backbone = resolve_vlm_backbone(self.train_args, vlm_backbone)
 
         # diffusion / flowmatch / nf build their per-dim action_scale buffer from
         # action_min/max, so those stats are mandatory for them regardless of clip_action.
         need_range = self.clip_action or self._head_type in ("diffusion", "flowmatch", "nf")
         stats = load_norm_stats(stats_path, need_range=need_range)
 
-        kwargs, absent = self._build_model_kwargs(qwen_path, dino_path, stats_path,
+        kwargs, absent = self._build_model_kwargs(vlm_path, dino_path, stats_path,
                                                   attn_implementation)
         for key in absent:
+            if key == "vlm_backbone":
+                print(f"[policy] args.json has no 'vlm_backbone' -> using the requested "
+                      f"--vlm_backbone {self.vlm_backbone}")
+                continue
             print(f"[policy] [warn] args.json has no '{key}' -> using the constructor default "
                   f"(identical to sft/train_sft.py's argparse default for that flag)")
 
         model_cls = self._model_class(self._head_type)
-        print(f"[policy] building {self._head_type} head: {model_cls.__name__}")
+        print(f"[policy] building {self._head_type} head: {model_cls.__name__} "
+              f"(vlm_backbone={self.vlm_backbone})")
         # Print exactly what came out of args.json (paths omitted — they are deploy-supplied).
         # This line is the audit trail for "was the model rebuilt as it was trained?".
         shown = {k: v for k, v in sorted(kwargs.items())
@@ -422,8 +628,25 @@ class AdaptMPolicy:
             T_v.ToTensor(),
         ])
 
-        print(f"[policy] loading Qwen processor from {qwen_path}")
-        self.processor = AutoProcessor.from_pretrained(qwen_path)
+        if self.vlm_backbone == "qwen3vl":
+            from transformers import AutoProcessor
+            print(f"[policy] loading Qwen processor from {vlm_path}")
+            self.processor = AutoProcessor.from_pretrained(vlm_path)
+        else:
+            # InternVL: the backbone owns the tokenizer; the images are tiled here.
+            from torchvision.transforms.functional import InterpolationMode
+            self.processor = None
+            self._internvl_tf = T_v.Compose([
+                T_v.Resize((INTERNVL_IMAGE_SIZE, INTERNVL_IMAGE_SIZE),
+                           interpolation=InterpolationMode.BICUBIC),
+                T_v.ToTensor(),
+                T_v.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD),
+            ])
+            if self.internvl_prompt == "robotwin" and self._state_dim != 14:
+                raise ValueError(
+                    f"--internvl_prompt robotwin writes a 14-dim bimanual state into the prompt; "
+                    f"this checkpoint has state_dim={self._state_dim}. Use --internvl_prompt "
+                    f"verbatim with the prompt the checkpoint was trained on.")
 
         self._log_banner()
 
@@ -445,10 +668,11 @@ class AdaptMPolicy:
             raise ValueError(f"unknown head_type {head_type!r}; expected one of {sorted(table)}")
         return table[head_type]
 
-    def _build_model_kwargs(self, qwen_path, dino_path, stats_path, attn_implementation):
+    def _build_model_kwargs(self, vlm_path, dino_path, stats_path, attn_implementation):
         """Full args.json -> constructor kwargs. Returns (kwargs, keys_absent_from_args_json)."""
         kwargs = {
-            "qwen_path": str(qwen_path),
+            # `qwen_path` is the constructors' (historical) name for the VLM checkpoint dir.
+            "qwen_path": str(vlm_path),
             "dino_path": str(dino_path),
             "camera_names": list(self._camera_names),
             "attn_implementation": str(attn_implementation),
@@ -469,6 +693,9 @@ class AdaptMPolicy:
                 kwargs[kwarg] = coerce(self.train_args[json_key])
             else:
                 absent.append(json_key)
+        # Validated against args.json in resolve_vlm_backbone(); this also covers an args.json
+        # that does not record the key (the constructors' own default is qwen3vl).
+        kwargs["vlm_backbone"] = self.vlm_backbone
         return kwargs, sorted(absent)
 
     @staticmethod
@@ -516,7 +743,8 @@ class AdaptMPolicy:
         return step
 
     def _log_banner(self):
-        print(f"[policy] head_type={self._head_type} chunk_size={self._chunk_size} "
+        print(f"[policy] vlm_backbone={self.vlm_backbone} "
+              f"head_type={self._head_type} chunk_size={self._chunk_size} "
               f"action_dim={self._action_dim} state_dim={self._state_dim} "
               f"num_tasks={self.num_tasks}")
         print(f"[policy] camera order (POSITIONAL — the caller must send frames in this order): "
@@ -575,21 +803,43 @@ class AdaptMPolicy:
                   "envelope [action_min, action_max]; every clipped entry is counted in n_clipped")
         else:
             print("[policy] [warn] clip_action=0 -> raw policy output is sent to the robot")
-        if self.train_args.get("dataset", "robotwin") == "robotwin" \
-                and not int(self.train_args.get("clean_prompt", 0) or 0):
+        clean_prompt = int(self.train_args.get("clean_prompt", 0) or 0)
+        on_robotwin = self.train_args.get("dataset", "robotwin") == "robotwin"
+        if self.vlm_backbone == "internvl8b":
+            print(f"[policy] vlm_backbone=internvl8b: each frame -> dynamic 448x448 tiles "
+                  f"(max {self.internvl_max_tiles}, + thumbnail when >1), bicubic, ImageNet "
+                  f"norm; a 4:3 frame is one tile, so only the aspect ratio of the incoming "
+                  f"frame matters")
+            if self.internvl_prompt == "robotwin":
+                print("[policy] internvl prompt = RoboTwin rating template built from the "
+                      "instruction + the current joint state (joints x300, grippers x999)")
+                if on_robotwin and clean_prompt:
+                    print("[policy] [warn] args.json has clean_prompt=1 (trained on the short "
+                          "instruction) but --internvl_prompt robotwin sends the rating "
+                          "template; use --internvl_prompt verbatim")
+            else:
+                print("[policy] internvl prompt = --instruction verbatim")
+            print("[policy] the InternVL conditioning is read off a short SAMPLED decode "
+                  "(do_sample, temperature 0.5, 4 new tokens; models/backbones/internvl.py)")
+            if self.deterministic and self._head_type == "cvae":
+                print(f"[policy] deterministic=1 -> the RNG is re-seeded with seed={self.seed} "
+                      f"for every request, so identical observations give identical chunks")
+        elif on_robotwin and not clean_prompt:
             print("[policy] [warn] this ckpt was trained with clean_prompt=0, i.e. on the "
                   "dataset pkl's long scoring-template `query` string, not on a short "
                   "instruction. Feeding a short instruction at deploy time is off-distribution. "
                   "TODO: the exact template is per-step inside the training pkl and "
                   "is not recoverable from args.json — either re-train with --clean_prompt 1 or "
                   "reproduce the template in the caller's --instruction.")
-        # The action head resizes every frame to head_image_size, so its branch is
-        # resolution-invariant. The Qwen branch is NOT: the processor's patch grid (hence the
-        # visual token count, hence the conditioning vector) depends on the incoming frame
-        # size. action_server.py's --render_width/--render_height exist to match training.
-        print("[policy] TODO: the training frame resolution is not recorded in "
-              "args.json; read it off the training pkl and pin the server's "
-              "--render_width/--render_height to it so the Qwen visual token count matches.")
+        if self.vlm_backbone == "qwen3vl":
+            # The action head resizes every frame to head_image_size, so its branch is
+            # resolution-invariant. The Qwen branch is NOT: the processor's patch grid (hence
+            # the visual token count, hence the conditioning vector) depends on the incoming
+            # frame size. action_server.py's --render_width/--render_height exist to match
+            # training.
+            print("[policy] TODO: the training frame resolution is not recorded in "
+                  "args.json; read it off the training pkl and pin the server's "
+                  "--render_width/--render_height to it so the Qwen visual token count matches.")
 
     # ---------------------------------------------------------------- properties
 
@@ -614,6 +864,61 @@ class AdaptMPolicy:
         return self._head_type
 
     # ---------------------------------------------------------------- inference
+
+    def _vlm_inputs(self, pil_images, instruction, state) -> dict:
+        """VLM-branch inputs for predict_action, for the selected backbone."""
+        torch = self._torch
+        if self.vlm_backbone == "qwen3vl":
+            # The UN-resized PIL images plus the instruction, chat template applied with
+            # add_generation_prompt=True — datasets/dataset_multitask.py::build_collate_fn.
+            content = [{"type": "image", "image": im} for im in pil_images] \
+                      + [{"type": "text", "text": instruction}]
+            messages = [{"role": "user", "content": content}]
+            text = self.processor.apply_chat_template(messages, tokenize=False,
+                                                      add_generation_prompt=True)
+            proc = self.processor(text=[text], images=pil_images, padding=True,
+                                  return_tensors="pt")
+            image_grid_thw = proc.get("image_grid_thw", None)
+            if image_grid_thw is not None:
+                image_grid_thw = image_grid_thw.to(self.device)
+            return {
+                "pixel_values": proc["pixel_values"].to(self.device, dtype=torch.bfloat16),
+                "input_ids": proc["input_ids"].to(self.device),
+                "attention_mask": proc["attention_mask"].to(self.device),
+                "image_grid_thw": image_grid_thw,
+            }
+
+        # internvl8b: per camera, dynamic 448x448 tiles in camera order; one prompt with one
+        # <image> placeholder per camera; per-image tile counts in num_patches_list.
+        tiles, counts = [], []
+        for im in pil_images:
+            patches = dynamic_preprocess(im, image_size=INTERNVL_IMAGE_SIZE,
+                                         max_num=self.internvl_max_tiles, use_thumbnail=True)
+            tiles.extend(self._internvl_tf(p) for p in patches)
+            counts.append(len(patches))
+        if self.internvl_prompt == "robotwin":
+            prompt = build_robotwin_prompt(instruction, state, len(pil_images))
+        else:
+            prompt = instruction if "<image>" in instruction \
+                else "<image>\n" * len(pil_images) + instruction
+        return {
+            "pixel_values": torch.stack(tiles, dim=0).to(self.device, dtype=torch.bfloat16),
+            "input_ids": None,
+            "attention_mask": None,
+            "image_grid_thw": None,
+            "prompts": [prompt],
+            "num_patches_list": [counts],
+        }
+
+    @contextlib.contextmanager
+    def _seeded_rng(self):
+        """Seed torch's RNG for one request, then restore the previous RNG state."""
+        torch = self._torch
+        devices = [torch.cuda.current_device()] \
+            if (torch.cuda.is_available() and self.device.startswith("cuda")) else []
+        with torch.random.fork_rng(devices=devices):
+            torch.manual_seed(self.seed)
+            yield
 
     def predict(self, images, state, instruction, task_id=0) -> dict:
         """One observation -> one action chunk.
@@ -654,37 +959,26 @@ class AdaptMPolicy:
         head_image = torch.stack([self._head_tf(im) for im in pil_images], dim=0) \
                           .unsqueeze(0).to(self.device, dtype=torch.float32)
 
-        # Qwen branch: the UN-resized PIL images plus the instruction, chat template applied
-        # with add_generation_prompt=True — datasets/dataset_multitask.py::build_collate_fn.
-        content = [{"type": "image", "image": im} for im in pil_images] \
-                  + [{"type": "text", "text": instruction}]
-        messages = [{"role": "user", "content": content}]
-        text = self.processor.apply_chat_template(messages, tokenize=False,
-                                                  add_generation_prompt=True)
-        proc = self.processor(text=[text], images=pil_images, padding=True, return_tensors="pt")
-        pixel_values = proc["pixel_values"].to(self.device, dtype=torch.bfloat16)
-        input_ids = proc["input_ids"].to(self.device)
-        attention_mask = proc["attention_mask"].to(self.device)
-        image_grid_thw = proc.get("image_grid_thw", None)
-        if image_grid_thw is not None:
-            image_grid_thw = image_grid_thw.to(self.device)
+        vlm_inputs = self._vlm_inputs(pil_images, instruction, state)
 
         qpos_norm = (state - self.qjoint_mean) / (self.qjoint_std + NORM_EPS)
         qpos = torch.from_numpy(qpos_norm).unsqueeze(0).to(self.device, dtype=torch.float32)
         tid = torch.tensor([task_id], dtype=torch.long, device=self.device)
 
         use_prior_mean = self.deterministic and self._head_type == "cvae"
+        # The InternVL conditioning comes from a sampled decode; with deterministic=1 on a CVAE
+        # head the RNG is re-seeded per request (and restored afterwards) so the whole chunk is
+        # repeatable. The diffusion / flow-matching / NF heads stay stochastic, as documented.
+        reseed = use_prior_mean and self.vlm_backbone == "internvl8b"
         with torch.no_grad():
             with (prior_mean_instead_of_sample() if use_prior_mean
-                  else contextlib.nullcontext()):
+                  else contextlib.nullcontext()), \
+                 (self._seeded_rng() if reseed else contextlib.nullcontext()):
                 a_hat = self.model.predict_action(
-                    pixel_values=pixel_values,
-                    input_ids=input_ids,
-                    attention_mask=attention_mask,
-                    image_grid_thw=image_grid_thw,
                     head_image=head_image,
                     qpos=qpos,
                     task_id=tid,
+                    **vlm_inputs,
                 )
 
         raw_chunk = a_hat[0].float().cpu().numpy().astype(np.float32)
@@ -721,7 +1015,7 @@ def main():
     ap = argparse.ArgumentParser(
         description="Load an ADAPT-M checkpoint and predict ONE action chunk (no robot).")
     ap.add_argument("--ckpt", required=True)
-    ap.add_argument("--qwen_path", required=True, help="local Qwen3-VL checkpoint directory")
+    add_vlm_cli_args(ap)
     ap.add_argument("--dino_path", required=True, help="local dinov2-small directory")
     ap.add_argument("--stats_path", required=True, help="dataset stats pickle used for training")
     ap.add_argument("--args_path", default=None, help="default: <ckpt dir>/args.json")
@@ -736,13 +1030,13 @@ def main():
                     choices=["sdpa", "eager", "flash_attention_2"])
     ap.add_argument("--deterministic", type=int, default=1, choices=[0, 1])
     ap.add_argument("--clip_action", type=int, default=1, choices=[0, 1])
-    args = ap.parse_args()
+    args = resolve_vlm_cli_args(ap, ap.parse_args())
 
     from PIL import Image
 
     policy = AdaptMPolicy(
         ckpt_path=args.ckpt,
-        qwen_path=args.qwen_path,
+        vlm_path=args.vlm_path,
         dino_path=args.dino_path,
         stats_path=args.stats_path,
         args_path=args.args_path,
@@ -750,6 +1044,10 @@ def main():
         attn_implementation=args.attn_implementation,
         deterministic=bool(args.deterministic),
         clip_action=bool(args.clip_action),
+        vlm_backbone=args.vlm_backbone,
+        internvl_max_tiles=args.internvl_max_tiles,
+        internvl_prompt=args.internvl_prompt,
+        seed=args.seed,
     )
 
     if len(args.image) != len(policy.camera_names):

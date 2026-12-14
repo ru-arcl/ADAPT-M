@@ -44,7 +44,7 @@ Extra deploy-only dependencies, not in requirements.txt:  pip install pyzmq msgp
 Usage:
     python -m sim2real.action_server \
         --ckpt /path/to/ckpt_step_XXXXXXX.pt \
-        --qwen_path /path/to/Qwen3-VL-2B-Instruct \
+        --vlm_path /path/to/InternVL2-8B \
         --dino_path /path/to/dinov2-small \
         --stats_path /path/to/dataset_stats_all_task.pkl \
         --instruction "Pick the blue bowl, then stack the small bowl with brown edge on it." \
@@ -52,6 +52,10 @@ Usage:
 
     (normally launched through sim2real/run_server.sh, which resolves the instruction and
      task_id from sim2real/configs/tasks.sh and prints a config banner.)
+
+    The VLM backbone defaults to InternVL2-8B (--vlm_backbone internvl8b); a Qwen3-VL-2B
+    checkpoint is served with --vlm_backbone qwen3vl --vlm_path /path/to/Qwen3-VL-2B-Instruct.
+    --qwen_path is still accepted as a deprecated alias of --vlm_path.
 """
 
 import argparse
@@ -70,7 +74,8 @@ _REPO_ROOT = _HERE.parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-# numpy-only module: safe to import before CUDA_VISIBLE_DEVICES is set (see main()).
+# numpy-only modules: safe to import before CUDA_VISIBLE_DEVICES is set (see main()).
+from sim2real.adaptm_policy import add_vlm_cli_args, resolve_vlm_cli_args  # noqa: E402
 from sim2real.robotwin_piper_utils import LEFT_GRIPPER_INDEX, RIGHT_GRIPPER_INDEX  # noqa: E402
 
 DEFAULT_HOST = "0.0.0.0"
@@ -160,13 +165,13 @@ def prepare_images(images_field, camera_names, render_wh=None):
                            f"{accepted_request_keys(name)}")
         img = decode_image(images_field[key], name)
         if render_wh is not None and img.size != render_wh:
-            # Both consumers of this PIL image are resolution-sensitive. The action head's
-            # image branch resizes to head_image_size internally (so only aspect ratio
-            # survives), but the Qwen processor tiles the image at its NATIVE resolution
-            # (datasets/dataset_multitask.py hands the un-resized PIL to build_collate_fn),
-            # so a 640x480 camera frame gives the VLM a different token layout than the
-            # training frames did. BILINEAR matches torchvision.transforms.Resize on PIL
-            # inputs, which is what training used.
+            # The action head's image branch resizes to head_image_size internally (so only
+            # aspect ratio survives), and so does the InternVL tiling (the aspect ratio picks
+            # the tile grid). The Qwen processor, however, tiles the image at its NATIVE
+            # resolution (datasets/dataset_multitask.py hands the un-resized PIL to
+            # build_collate_fn), so with qwen3vl a 640x480 camera frame gives the VLM a
+            # different token layout than the training frames did. BILINEAR matches
+            # torchvision.transforms.Resize on PIL inputs, which is what training used.
             img = img.resize(render_wh, Image.BILINEAR)
         images.append(img)
         mapping[name] = key
@@ -309,7 +314,7 @@ def main():
     ap.add_argument("--ckpt", required=True,
                     help="ADAPT-M checkpoint (.pt) written by sft/train_sft.py; its args.json "
                          "must sit next to it")
-    ap.add_argument("--qwen_path", required=True, help="local Qwen3-VL backbone dir (as trained)")
+    add_vlm_cli_args(ap)
     ap.add_argument("--dino_path", required=True, help="local DINOv2 dir used by the action head")
     ap.add_argument("--stats_path", required=True,
                     help="dataset stats pickle: action_mean/std, qjoint_mean/std, action_min/max")
@@ -343,7 +348,7 @@ def main():
                          "leave unset to consume frames at their native size.")
     ap.add_argument("--render_height", type=int, default=None,
                     help="resize incoming frames to this height before inference (see --render_width)")
-    args = ap.parse_args()
+    args = resolve_vlm_cli_args(ap, ap.parse_args())
 
     if (args.render_width is None) != (args.render_height is None):
         ap.error("--render_width and --render_height must be given together")
@@ -351,7 +356,7 @@ def main():
         ap.error("--render_width/--render_height must be positive")
     render_wh = (args.render_width, args.render_height) if args.render_width is not None else None
 
-    for flag, path in (("--ckpt", args.ckpt), ("--qwen_path", args.qwen_path),
+    for flag, path in (("--ckpt", args.ckpt), ("--vlm_path", args.vlm_path),
                        ("--dino_path", args.dino_path), ("--stats_path", args.stats_path)):
         if not Path(path).exists():
             raise SystemExit(f"[error] {flag} does not exist: {path}")
@@ -363,24 +368,29 @@ def main():
     os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")  # HF fork warning on every processor call
 
     zmq, msgpack = _import_wire()
-    from sim2real.adaptm_policy import AdaptMPolicy  # noqa: E402  (must follow the env var above)
+    from sim2real.adaptm_policy import AdaptMPolicy  # noqa: E402  (torch is imported inside it)
 
     print(f"[server] loading policy from {args.ckpt} (gpu {args.gpu})", flush=True)
     t_load = time.time()
     policy = AdaptMPolicy(
         ckpt_path=args.ckpt,
-        qwen_path=args.qwen_path,
+        vlm_path=args.vlm_path,
         dino_path=args.dino_path,
         stats_path=args.stats_path,
         device="cuda",
         attn_implementation=args.attn_implementation,
         deterministic=bool(args.deterministic),
         clip_action=bool(args.clip_action),
+        vlm_backbone=args.vlm_backbone,
+        internvl_max_tiles=args.internvl_max_tiles,
+        internvl_prompt=args.internvl_prompt,
+        seed=args.seed,
     )
     print(f"[server] policy ready in {time.time() - t_load:.1f}s", flush=True)
 
     bar = "-" * 68
     print(f"[server] {bar}")
+    print(f"[server] vlm_backbone  = {policy.vlm_backbone}   ({args.vlm_path})")
     print(f"[server] head_type     = {policy.head_type}")
     print(f"[server] cameras       = {list(policy.camera_names)}  (POSITIONAL: image k must be camera k)")
     print(f"[server] chunk_size    = {policy.chunk_size}   action_dim = {policy.action_dim}   "
