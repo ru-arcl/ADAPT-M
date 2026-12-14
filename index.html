@@ -112,7 +112,8 @@
         Conditional variational autoencoder (CVAE) action heads enable single-pass continuous action
         generation, but have largely been replaced in recent vision&ndash;language&ndash;action (VLA)
         systems by diffusion, flow-matching, or discrete-token heads. ACT-style CVAE heads deploy a
-        fixed, observation-independent latent prior. We propose <strong>ADAPT-M</strong>, a CVAE
+        fixed, observation-independent latent prior, creating a train&ndash;inference mismatch. We propose
+        <strong>ADAPT-M</strong>, a CVAE
         action head with an <strong>adaptive prior</strong> that predicts latent statistics from
         deployable observations. For a fixed posterior and decoder, the expected posterior&ndash;prior
         Kullback&ndash;Leibler (KL) divergence splits into an irreducible conditional-information term
